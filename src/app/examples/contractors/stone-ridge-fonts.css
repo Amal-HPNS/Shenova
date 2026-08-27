@@ -1,0 +1,6 @@
+/* Scoped to /examples/contractors only — see restaurant's and
+ * automotive's equivalent files for why this is a route-local CSS
+ * import instead of touching globals.css. Archivo is a variable font
+ * (weight 100–900), which covers every weight this demo uses (font-
+ * medium through font-bold). No italic needed. */
+@import "@fontsource-variable/archivo/wght.css";

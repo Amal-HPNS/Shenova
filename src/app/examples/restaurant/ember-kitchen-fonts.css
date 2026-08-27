@@ -1,0 +1,10 @@
+/**
+ * Serif display type for this restaurant demo only. Deliberately not
+ * added to the shared app/globals.css (and not loaded on every SHENOVA
+ * page) — this file is imported solely from this route's layout.tsx,
+ * so it never touches the approved homepage's bundle. Weight and
+ * italic are both variable-axis, matching the one weight-only import
+ * already used for Plus Jakarta Sans elsewhere in this project.
+ */
+@import "@fontsource-variable/fraunces/wght.css";
+@import "@fontsource-variable/fraunces/wght-italic.css";

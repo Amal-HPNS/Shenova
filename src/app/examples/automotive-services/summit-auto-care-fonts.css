@@ -1,0 +1,9 @@
+/* Scoped to /examples/automotive-services only — see the other demos'
+ * equivalent files for why this is a route-local CSS import instead of
+ * touching globals.css. Space Grotesk is a variable font (weight
+ * 300–700), which covers every weight this demo uses (font-medium
+ * through font-bold). Chosen specifically because no other SHENOVA demo
+ * uses it (Apex Auto: Oswald, Stone Ridge: Archivo, Harlow: Inter,
+ * Rowan Studio: Newsreader) — Summit needed its own distinct display
+ * identity so it never reads as "Apex Auto with inventory removed." */
+@import "@fontsource-variable/space-grotesk/wght.css";

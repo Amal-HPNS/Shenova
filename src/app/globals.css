@@ -1,0 +1,54 @@
+@import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+/* ---------------------------------------------------------------------
+ * SHENOVA design tokens
+ * Swap the hex values below to re-theme the entire site — every
+ * component reads colors through these variables, never hardcoded hex.
+ * ------------------------------------------------------------------- */
+:root {
+  --background: #081426; /* Deep Navy — page background */
+  --surface: #101f36; /* Lighter Navy — cards / sections */
+  --surface-hover: #16294a; /* Hover state for surfaces */
+  --primary: #3157f6; /* Electric Blue — primary brand color */
+  --primary-hover: #4c6ff8;
+  --accent: #ff7a00; /* Orange — secondary / accent, used sparingly */
+  --accent-hover: #ff8f26;
+  --ink: #f8fafc; /* Primary text */
+  --ink-muted: #a8b3c7; /* Secondary text */
+  --border: rgba(168, 179, 199, 0.14);
+  --border-strong: rgba(49, 87, 246, 0.4);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui,
+    sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--background);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--ink);
+}

@@ -1,0 +1,6 @@
+/* Scoped to /examples/automotive only — see restaurant's equivalent
+ * file for why this is a route-local CSS import instead of touching
+ * globals.css. Oswald is a variable font (weight 200–700), which
+ * covers every weight this demo uses (font-medium through
+ * font-semibold). */
+@import "@fontsource-variable/oswald/wght.css";

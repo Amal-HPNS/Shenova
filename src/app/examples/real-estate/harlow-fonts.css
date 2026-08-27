@@ -1,0 +1,10 @@
+/* Scoped to /examples/real-estate only — see the restaurant, automotive,
+ * and contractor demos' equivalent files for why this is a route-local
+ * CSS import instead of touching globals.css. Inter is a variable font
+ * (weight 100–900), which covers every weight this demo uses. Chosen as
+ * a distinct humanist sans from SHENOVA's own Plus Jakarta Sans and from
+ * every other demo's display face — Harlow's brief calls for a single
+ * clean sans-serif system carrying both headings and body copy, not an
+ * editorial display pairing, so unlike the other three demos this route
+ * imports only one font family. */
+@import "@fontsource-variable/inter/wght.css";

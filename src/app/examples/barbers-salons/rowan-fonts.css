@@ -1,0 +1,12 @@
+/**
+ * Scopes the Newsreader serif import to this route only — see the
+ * restaurant/automotive/contractor demos' equivalent files for why this
+ * is a route-local CSS import instead of touching globals.css. Rowan
+ * Studio pairs this display serif on headings with SHENOVA's own
+ * shared Plus Jakarta Sans (font-sans, from globals.css) on body copy —
+ * the majority pattern among these demos (Ember Kitchen/Apex
+ * Auto/Stone Ridge), not Harlow Realty's single-family exception.
+ * Weight-only (no italic) — Rowan's headlines are upright, not
+ * italicized like Ember Kitchen's Fraunces.
+ */
+@import "@fontsource-variable/newsreader/wght.css";
