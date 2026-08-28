@@ -4,8 +4,6 @@ import { Button } from "./ui/button";
 
 const exploreLinks = [
   { label: "Our Work", href: "#demos" },
-  { label: "Why SHENOVA", href: "#why-shenova" },
-  { label: "How It Works", href: "#how-it-works" },
   { label: "Pricing", href: "#pricing" },
   { label: "Website Care", href: "#care" },
   { label: "FAQ", href: "#faq" },

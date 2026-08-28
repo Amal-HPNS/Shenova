@@ -3,66 +3,38 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 
+/**
+ * Deliberately just five — the questions a visitor is likely to have
+ * BEFORE they've talked to SHENOVA, not every legal/business-policy
+ * question that could ever come up. See the homepage-simplification
+ * report for the longer list this replaced (12 questions, several
+ * re-explaining things already covered elsewhere on the page).
+ */
 const faqs = [
   {
-    question: "How fast can my website be ready?",
+    question: "How much does a website cost?",
     answer:
-      "Eligible Starter and Business projects can be ready in as little as 24 hours once we have the content, branding, and information we need. Max projects vary depending on scope.",
+      "Starter is $199 one-time (or $20/month), Business is $299 one-time (or $30/month), and Max is $499 one-time (or $60/month right now, down from $80). You choose one-time or monthly — not both.",
   },
   {
-    question: "What do I need to send you?",
+    question: "Can I pay monthly?",
     answer:
-      "Whatever you already have — your business name, logo or branding, services or products, text, photos, contact info, social links, and any examples you like. If you're missing something, we'll help you figure out what's needed.",
+      "Yes. Every package has a monthly option that keeps your website active, instead of paying the one-time price all at once.",
   },
   {
-    question: "Do I need to already have a domain?",
+    question: "Do I have to pay before submitting a project?",
     answer:
-      "No. You can use a domain you already own or connect one later — we'll guide you through it either way.",
+      "No. Telling us about your project is free and doesn't obligate you to anything. Payment is only arranged after we've talked through your project and you decide to move forward.",
   },
   {
-    question: "Is hosting included?",
+    question: "What happens after I submit?",
     answer:
-      "Hosting depends on the project and is confirmed with you before launch, so there are no surprises.",
+      "We review your project personally and reach out to talk through scope, timeline, and pricing — nothing is agreed or charged until then.",
   },
   {
-    question: "Can you build a website for my type of business?",
+    question: "What is Website Care?",
     answer:
-      "Most likely, yes. We build for restaurants, automotive, contractors, professional services, e-commerce, churches and nonprofits, personal brands, startups, and more. Unusually advanced or specialized needs are reviewed as a Max project.",
-  },
-  {
-    question: "How do revisions work?",
-    answer:
-      "Starter includes 1 revision, Business includes 2, and Max includes 3 — each a round of changes after you review the build. Need ongoing changes after launch? That's what Website Care is for.",
-  },
-  {
-    question: "What does Website Care include?",
-    answer:
-      "Website Care is an optional $15/month add-on after launch — separate from the Monthly Website Plan. It covers unlimited normal updates — text, images, pricing, hours, services, promotions, and similar changes. Redesigns and major new functionality are quoted separately.",
-  },
-  {
-    question: "Can you build online stores or accept payments?",
-    answer:
-      "Yes — e-commerce and payment functionality fall under Max projects, starting at $499. Any third-party platform or processing fees are separate.",
-  },
-  {
-    question: "Will my website work on phones?",
-    answer:
-      "Yes. Every SHENOVA site is built responsive, so it works across desktop, tablet, and mobile screens.",
-  },
-  {
-    question: "What happens after I submit a project inquiry?",
-    answer:
-      "No payment is taken when you submit. We review your project and reach out personally to discuss scope, timeline, and pricing — and may put together a sample or concept. Once we're both ready to move forward, we arrange payment, then design and build your site, and you review it using your included revisions before we launch.",
-  },
-  {
-    question: "Do I have to pay anything to get started?",
-    answer:
-      "No. Telling us about your project is completely free and doesn't obligate you to anything. Payment is only arranged after we've talked through your project and you decide to move forward.",
-  },
-  {
-    question: "What's the difference between one-time and the Monthly Website Plan?",
-    answer:
-      "The one-time price is a single payment for your website. The Monthly Website Plan is a low monthly price to keep your website active going forward — it's a separate way to get a SHENOVA website, not a payment plan toward the one-time price, and there's currently no minimum commitment. If a Monthly Website Plan is ever canceled or a payment is missed, the website may be taken offline — the exact terms will be spelled out in SHENOVA's Terms before you're on a monthly plan.",
+      "An optional $15/month add-on, separate from the plans above, for small ongoing updates after your site is live — text, photos, hours, and similar changes.",
   },
 ];
 
@@ -149,7 +121,7 @@ export function Faq() {
   return (
     <section
       id="faq"
-      className="relative border-t border-border py-20 sm:py-28"
+      className="relative border-t border-border py-16 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">

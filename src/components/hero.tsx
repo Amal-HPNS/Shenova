@@ -1,11 +1,6 @@
 import { Button } from "./ui/button";
 
-const trustItems = [
-  "Ready in as little as 24h",
-  "Mobile-optimized",
-  "Modern custom design",
-  "Starting at $199",
-];
+const trustItems = ["Starting at $199", "Ready in 24h", "Mobile-friendly"];
 
 // No mockup/preview visual here on purpose — see the report on why the
 // old abstract "yourbusiness.com" browser-frame graphic was removed.
@@ -16,7 +11,7 @@ export function Hero() {
   return (
     <section
       id="hero"
-      className="relative overflow-hidden pt-32 pb-20 sm:pt-40 sm:pb-28"
+      className="relative overflow-hidden pt-28 pb-16 sm:pt-36 sm:pb-24"
     >
       {/* Ambient glow — blue primary, orange kept minimal per brand hierarchy */}
       <div
@@ -44,17 +39,15 @@ export function Hero() {
           </h1>
 
           <p className="mx-auto mt-6 max-w-xl text-pretty text-base leading-relaxed text-ink-muted sm:text-lg">
-            Professional websites starting at $199, ready in as little as 24
-            hours. Tell us about your business — we&apos;ll review your
-            project and follow up personally. No payment required to start.
+            Professional websites for local businesses.
           </p>
 
           <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
+            <Button href="#demos" variant="secondary" className="w-full sm:w-auto">
+              See Example Websites
+            </Button>
             <Button href="/start" variant="primary" className="w-full sm:w-auto">
               Start Your Project
-            </Button>
-            <Button href="#pricing" variant="secondary" className="w-full sm:w-auto">
-              See Pricing
             </Button>
           </div>
 

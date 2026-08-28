@@ -11,7 +11,7 @@ export function FinalCta() {
   return (
     <section
       id="cta"
-      className="relative border-t border-border py-20 sm:py-28"
+      className="relative border-t border-border py-16 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-3xl border border-border bg-surface px-6 py-16 text-center sm:px-12 sm:py-20 lg:py-24">
@@ -35,10 +35,7 @@ export function FinalCta() {
             </h2>
 
             <p className="mx-auto mt-5 max-w-lg text-pretty leading-relaxed text-ink-muted">
-              Professional websites starting at $199 — a simple process,
-              fast turnaround for eligible projects, and none of the
-              traditional agency back-and-forth. No payment required to
-              submit your project.
+              Tell us about your project — we&apos;ll take it from there.
             </p>
 
             <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">

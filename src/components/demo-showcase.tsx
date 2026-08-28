@@ -121,7 +121,7 @@ export function DemoShowcase() {
   return (
     <section
       id="demos"
-      className="relative border-t border-border py-20 sm:py-28"
+      className="relative border-t border-border py-16 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
