@@ -13,12 +13,22 @@ import Link from "next/link";
  * Deliberately only these six — every category listed here has a real,
  * built-out demo behind it. Do not add an entry without a working
  * /examples route and a real screenshot in public/demos/_showcase.
+ *
+ * Card labeling is deliberately business-type-first, not demo-name-
+ * first: the target visitor is a local business owner (often older,
+ * not especially tech-comfortable) scanning for "is there an example
+ * for a business like mine?" — they think in terms of their own
+ * business type, not in terms of a fictional demo company they've
+ * never heard of. So the big, bold title on each card is the plain-
+ * English category ("BARBERS & SALONS"), and the fictional demo name
+ * (Rowan Studio, Apex Auto, etc.) is left out of the card entirely —
+ * kept here only as a comment for future maintainers.
  */
 interface Demo {
   slug: string;
+  /** The large, bold title shown on the card. Plain English, exact
+   * business-type wording — never the fictional demo company name. */
   category: string;
-  name: string;
-  description: string;
   href: string;
   /** Screenshot aspect ratio is fixed at capture time (1400x1000,
    * cropped to the top of each live page) — see the report for how
@@ -28,56 +38,38 @@ interface Demo {
 
 const demos: Demo[] = [
   {
-    slug: "ember-kitchen",
-    category: "Restaurant",
-    name: "Ember Kitchen",
-    description:
-      "A warm, editorial concept designed to make the menu the main event.",
+    slug: "ember-kitchen", // fictional demo name: Ember Kitchen
+    category: "RESTAURANT",
     href: "/examples/restaurant",
     image: "/demos/_showcase/ember-kitchen.jpg",
   },
   {
-    slug: "apex-auto",
-    category: "Car Dealership",
-    name: "Apex Auto",
-    description:
-      "A premium dealership concept built around inventory, not just curb appeal.",
+    slug: "apex-auto", // fictional demo name: Apex Auto
+    category: "CAR DEALERSHIP",
     href: "/examples/automotive/dealership",
     image: "/demos/_showcase/apex-auto.jpg",
   },
   {
-    slug: "summit-auto-care",
-    category: "Auto Repair",
-    name: "Summit Auto Care",
-    description:
-      "A trust-first repair shop concept built around clear estimates and straight answers.",
+    slug: "summit-auto-care", // fictional demo name: Summit Auto Care
+    category: "AUTO REPAIR",
     href: "/examples/automotive-services",
     image: "/demos/_showcase/summit-auto-care.jpg",
   },
   {
-    slug: "stone-ridge",
-    category: "Contractor",
-    name: "Stone Ridge Construction",
-    description:
-      "A clean, trust-first concept built to turn visits into quote requests.",
+    slug: "stone-ridge", // fictional demo name: Stone Ridge Construction
+    category: "CONTRACTORS",
     href: "/examples/contractors",
     image: "/demos/_showcase/stone-ridge.jpg",
   },
   {
-    slug: "harlow-realty",
-    category: "Real Estate",
-    name: "Harlow Realty Group",
-    description:
-      "A polished listings concept built to make searching and inquiring effortless.",
+    slug: "harlow-realty", // fictional demo name: Harlow Realty Group
+    category: "REAL ESTATE",
     href: "/examples/real-estate",
     image: "/demos/_showcase/harlow-realty.jpg",
   },
   {
-    slug: "rowan-studio",
-    category: "Barbers & Salons",
-    name: "Rowan Studio",
-    description:
-      "A modern studio concept built around fast, effortless online booking.",
+    slug: "rowan-studio", // fictional demo name: Rowan Studio
+    category: "BARBERS & SALONS",
     href: "/examples/barbers-salons",
     image: "/demos/_showcase/rowan-studio.jpg",
   },
@@ -92,7 +84,7 @@ function DemoCard({ demo }: { demo: Demo }) {
       <div className="relative aspect-[7/5] w-full overflow-hidden bg-background">
         <Image
           src={demo.image}
-          alt={`${demo.name} — live SHENOVA demo website`}
+          alt={`${demo.category} example website`}
           fill
           sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
           className="object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.04]"
@@ -103,22 +95,19 @@ function DemoCard({ demo }: { demo: Demo }) {
         />
       </div>
 
+      {/* Business type first, in the biggest boldest text on the card —
+       * a visitor should recognize their own business at a glance,
+       * with no need to know or care what the demo is "called." */}
       <div className="flex flex-1 flex-col p-5 sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+        <h3 className="text-2xl font-extrabold uppercase leading-tight tracking-tight text-ink sm:text-[1.75rem]">
           {demo.category}
-        </p>
-        <h3 className="mt-2 text-lg font-bold text-ink sm:text-xl">
-          {demo.name}
         </h3>
-        <p className="mt-2 flex-1 text-pretty text-sm leading-relaxed text-ink-muted">
-          {demo.description}
-        </p>
 
-        <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
-          View Live Demo
+        <span className="mt-4 inline-flex items-center gap-2 text-base font-semibold text-primary sm:text-lg">
+          See Example Website
           <span
             aria-hidden="true"
-            className="transition-transform duration-300 group-hover:translate-x-1"
+            className="text-lg transition-transform duration-300 group-hover:translate-x-1"
           >
             →
           </span>
