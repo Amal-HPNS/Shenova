@@ -10,11 +10,12 @@ const exploreLinks = [
 ];
 
 /**
- * Privacy/Terms now link to real (placeholder-content) pages at
- * /privacy and /terms — see those pages' own comments for why the
- * content itself is still a placeholder pending real legal review.
- * Contact is omitted entirely for now rather than shipping an
- * unconfirmed email address, and there are no social links since no
+ * Privacy/Terms link to the finalized policy pages at /privacy and
+ * /terms (see those pages for the approved content and last-updated
+ * date). A general contact link is still omitted from the footer
+ * itself — the official contact address (shenovatech@gmail.com) is
+ * published on the legal pages' own Contact sections rather than
+ * duplicated site-wide, and there are no social links since no
  * accounts are actually configured.
  */
 export function Footer() {

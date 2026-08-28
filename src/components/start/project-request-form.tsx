@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   EMPTY_FORM_STATE,
   HAS_EXISTING_WEBSITE_OPTIONS,
@@ -410,6 +411,23 @@ export function ProjectRequestForm({
             <p className="text-center text-sm text-ink-muted">
               No payment is required. We&apos;ll review your project and
               contact you before anything is charged.
+            </p>
+            <p className="mt-2 text-center text-xs text-ink-muted">
+              By submitting this inquiry, you acknowledge our{" "}
+              <Link
+                href="/privacy"
+                className="underline decoration-ink-muted/40 underline-offset-2 transition-colors hover:text-ink"
+              >
+                Privacy Policy
+              </Link>{" "}
+              and{" "}
+              <Link
+                href="/terms"
+                className="underline decoration-ink-muted/40 underline-offset-2 transition-colors hover:text-ink"
+              >
+                Terms of Service
+              </Link>
+              .
             </p>
             <div className="mt-5 flex justify-center">
               <Button
