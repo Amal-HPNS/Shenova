@@ -5,9 +5,9 @@ const stats = [
     copy: "Most sites are ready in as little as 24 hours — depending on complexity and how quickly you send your content.",
   },
   {
-    stat: "$150",
+    stat: "$199",
     label: "Affordable to start",
-    copy: "Professional design starting at $150 — without the traditional agency price tag.",
+    copy: "Professional design starting at $199 — without the traditional agency price tag.",
   },
   {
     stat: "$30/mo",

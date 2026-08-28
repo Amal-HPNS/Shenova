@@ -1,23 +1,19 @@
 /**
- * Customer-facing confirmation for the NO-PAYMENT path (Custom /
- * "not sure" packages) — sent from /api/project-request right after
- * the internal notification, in the same request. Distinct from
- * payment-confirmation-email.ts on purpose: nothing here claims a
- * payment happened, because none did. This is what replaces the old
- * static, vague success-panel copy with something a customer who
- * just handed over real business details actually deserves.
+ * Customer-facing confirmation for a submitted project inquiry — sent
+ * from /api/inquiries right after the internal notification, in the
+ * same request, only after the inquiry has already been saved to the
+ * database. Applies to every package/payment-preference combination
+ * now (there is no separate "paid" path): nothing here ever says
+ * "payment confirmed," because no payment ever happens at this stage.
  */
-import { escapeHtml, stripHeaderInjection } from "@/lib/project-request-email";
+import { escapeHtml, stripHeaderInjection } from "./html";
 
-interface ProjectReceivedInput {
+interface InquiryConfirmationInput {
   fullName: string;
   businessName: string;
   packageLabel: string;
+  paymentPreferenceLabel: string;
   referenceId: string;
-  /** True for "Custom" (scoped quote to follow); false for "unsure"
-   * (SHENOVA will help them choose a package first). Changes only the
-   * wording of what happens next — everything else is identical. */
-  isScopedQuote: boolean;
 }
 
 export interface ConfirmationEmail {
@@ -26,15 +22,14 @@ export interface ConfirmationEmail {
   text: string;
 }
 
-export function buildCustomerProjectReceivedEmail(
-  input: ProjectReceivedInput
+export function buildInquiryConfirmationEmail(
+  input: InquiryConfirmationInput
 ): ConfirmationEmail {
   const safeBusinessName = stripHeaderInjection(input.businessName) || "your project";
-  const subject = `We've got your project details — ${safeBusinessName} (${input.referenceId})`;
+  const subject = `Your project inquiry has been received — ${safeBusinessName} (${input.referenceId})`;
 
-  const nextStepCopy = input.isScopedQuote
-    ? "We'll review what you shared and put together a scoped quote for your project — no charge yet. We'll follow up using your preferred contact method within 1–2 business days with the quote and next steps."
-    : "We'll review what you shared and reach out using your preferred contact method within 1–2 business days to help you find the right package for your project. Nothing is charged until you decide to move forward.";
+  const nextStepCopy =
+    "We'll review your project and contact you personally using your preferred contact method to discuss the details, timeline, pricing, and next steps. Nothing further is required from you right now.";
 
   const html = `<!doctype html>
 <html>
@@ -43,7 +38,7 @@ export function buildCustomerProjectReceivedEmail(
       <tr>
         <td style="padding:24px 28px;background:#081426;">
           <p style="margin:0;color:#ffffff;font-size:16px;font-weight:700;">SHENOVA</p>
-          <p style="margin:6px 0 0;color:#f8fafc;font-size:15px;">We've got your project details</p>
+          <p style="margin:6px 0 0;color:#f8fafc;font-size:15px;">Your project inquiry has been received</p>
           <p style="margin:4px 0 0;color:#a8b3c7;font-size:12px;font-family:monospace;">${escapeHtml(
             input.referenceId
           )}</p>
@@ -54,10 +49,16 @@ export function buildCustomerProjectReceivedEmail(
           <p style="margin:0;">Hi ${escapeHtml(input.fullName)},</p>
           <p style="margin:16px 0 0;">Thanks for telling us about <strong>${escapeHtml(
             input.businessName
-          )}</strong>. No payment has been collected — here's exactly what happens next.</p>
+          )}</strong>.</p>
+          <p style="margin:12px 0 0;padding:12px 14px;border-radius:8px;background:#eef2ff;color:#3157f6;font-weight:600;">
+            No payment has been taken today.
+          </p>
           <table role="presentation" style="width:100%;margin:20px 0;border-collapse:collapse;background:#f9fafb;border-radius:8px;overflow:hidden;">
-            <tr><td style="padding:14px 16px;color:#6b7280;font-size:13px;">Interested in</td><td style="padding:14px 16px;text-align:right;color:#111827;font-size:14px;font-weight:600;">${escapeHtml(
+            <tr><td style="padding:14px 16px;color:#6b7280;font-size:13px;">Package interest</td><td style="padding:14px 16px;text-align:right;color:#111827;font-size:14px;font-weight:600;">${escapeHtml(
               input.packageLabel
+            )}</td></tr>
+            <tr><td style="padding:0 16px 14px;color:#6b7280;font-size:13px;">Payment preference</td><td style="padding:0 16px 14px;text-align:right;color:#111827;font-size:14px;">${escapeHtml(
+              input.paymentPreferenceLabel
             )}</td></tr>
             <tr><td style="padding:0 16px 14px;color:#6b7280;font-size:13px;">Reference</td><td style="padding:0 16px 14px;text-align:right;color:#111827;font-size:14px;font-family:monospace;">${escapeHtml(
               input.referenceId
@@ -80,14 +81,17 @@ export function buildCustomerProjectReceivedEmail(
 </html>`;
 
   const text = [
-    "SHENOVA — We've got your project details",
+    "SHENOVA — Your project inquiry has been received",
     `Reference: ${input.referenceId}`,
     "",
     `Hi ${input.fullName},`,
     "",
-    `Thanks for telling us about ${input.businessName}. No payment has been collected — here's exactly what happens next.`,
+    `Thanks for telling us about ${input.businessName}.`,
     "",
-    `Interested in: ${input.packageLabel}`,
+    "No payment has been taken today.",
+    "",
+    `Package interest: ${input.packageLabel}`,
+    `Payment preference: ${input.paymentPreferenceLabel}`,
     `Reference: ${input.referenceId}`,
     "",
     "What happens next:",

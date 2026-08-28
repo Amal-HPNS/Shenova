@@ -2,14 +2,25 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import {
   isSuspiciouslyFast,
-  validateProjectRequest,
-  type ProjectRequestData,
-} from "@/lib/project-request-validation";
-import { buildNotificationEmail } from "@/lib/project-request-email";
+  validateInquiry,
+  type InquiryData,
+} from "@/lib/inquiry-validation";
+import { buildInquiryNotificationEmail } from "@/lib/email/inquiry-notification-email";
 import { generateReferenceId } from "@/lib/reference-id";
-import { isPayablePackage, labelFor, PACKAGE_OPTIONS } from "@/lib/start-form";
-import { buildLineItem, getSiteUrl, getStripeClient, PACKAGE_PRICES } from "@/lib/stripe";
+import { labelFor, PACKAGE_OPTIONS } from "@/lib/start-form";
+import {
+  buildLineItem,
+  getSiteUrl,
+  getStripeClient,
+  isPayablePackage,
+  PACKAGE_PRICES,
+} from "@/lib/stripe";
+import { buildPriceSnapshot, isPackageId } from "@/lib/pricing";
 
+// DORMANT — not called from the public /start flow. See src/lib/stripe.ts's
+// header comment. Preserved, working, for a future "approved project"
+// payment stage.
+//
 // Stripe's SDK and Resend both need the Node.js runtime.
 export const runtime = "nodejs";
 
@@ -63,7 +74,7 @@ function jsonError(message: string, status: number) {
  * confirmed" (see payment-confirmation-email.ts), which only ever
  * fires from the verified webhook. */
 async function sendProjectSubmittedEmail(
-  data: ProjectRequestData,
+  data: InquiryData,
   referenceId: string
 ) {
   const apiKey = process.env.RESEND_API_KEY;
@@ -85,11 +96,14 @@ async function sendProjectSubmittedEmail(
   }
 
   const resend = new Resend(apiKey);
-  const { subject, html, text } = buildNotificationEmail(
+  const priceSnapshot = isPackageId(data.packageInterest)
+    ? buildPriceSnapshot(data.packageInterest)
+    : null;
+  const { subject, html, text } = buildInquiryNotificationEmail(
     data,
     new Date(),
     referenceId,
-    "Payment pending — customer redirected to Stripe Checkout"
+    priceSnapshot
   );
 
   const { error } = await resend.emails.send({
@@ -129,10 +143,10 @@ export async function POST(request: Request) {
     return jsonError("Malformed request.", 400);
   }
 
-  const result = validateProjectRequest(rawBody);
+  const result = validateInquiry(rawBody);
 
   if (result.kind === "bot") {
-    // Same honeypot contract as /api/project-request: a generic,
+    // Same honeypot contract as /api/inquiries: a generic,
     // uninformative response so an automated filler gets no signal.
     return jsonError("Unable to start checkout.", 400);
   }
@@ -148,7 +162,7 @@ export async function POST(request: Request) {
   // IS the price selector, and it's re-derived from scratch above).
   if (!isPayablePackage(result.data.packageInterest)) {
     return jsonError(
-      "This package doesn't require payment — please use the project request flow.",
+      "This package doesn't require payment — please use the project inquiry flow.",
       400
     );
   }

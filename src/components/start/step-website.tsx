@@ -3,7 +3,6 @@
 import type { Feature, FieldErrors, StartFormState } from "@/lib/start-form";
 import {
   FEATURE_OPTIONS,
-  PACKAGE_OPTIONS,
   WEBSITE_NEED_OPTIONS,
 } from "@/lib/start-form";
 import { TextField } from "./form-fields";
@@ -15,6 +14,11 @@ interface StepWebsiteProps {
   update: <K extends keyof StartFormState>(key: K, value: StartFormState[K]) => void;
 }
 
+/**
+ * Step 2 — Your Website. Package interest moved to Step 4 ("Plan &
+ * Payment Preference") — this step is scoped to the website itself:
+ * what they need, what pages/functionality, current site (if any).
+ */
 export function StepWebsite({ state, errors, update }: StepWebsiteProps) {
   const showUrlField = state.websiteNeed === "redesign";
   const showOtherFeature = state.features.includes("other");
@@ -45,15 +49,13 @@ export function StepWebsite({ state, errors, update }: StepWebsiteProps) {
         />
       )}
 
-      <RadioCardGroup
-        legend="Which package are you interested in?"
-        required
-        options={PACKAGE_OPTIONS}
-        value={state.packageInterest}
-        onChange={(v) =>
-          update("packageInterest", v as StartFormState["packageInterest"])
-        }
-        error={errors.packageInterest}
+      <TextField
+        label="Pages you think you'll need"
+        optionalHint
+        value={state.requestedPages}
+        onChange={(v) => update("requestedPages", v)}
+        hint="A rough list is fine — we'll help you finalize it."
+        placeholder="e.g. Home, About, Services, Contact"
       />
 
       <CheckboxCardGroup

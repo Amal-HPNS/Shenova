@@ -1,31 +1,26 @@
 /**
- * Server-side validation for POST /api/project-request.
+ * Server-side validation for POST /api/inquiries.
  *
- * The browser already validates with validateStep1/validateStep2 from
+ * The browser already validates with validateStep1..validateStep5 from
  * ./start-form, but that's UX only — nothing stops a request from
  * hitting the API directly with arbitrary JSON. Everything here treats
  * the request body as `unknown` and re-derives a trusted
- * ProjectRequestData from scratch, reusing the same option lists and
- * types from start-form.ts so client and server can't silently drift
- * apart.
+ * InquiryData from scratch, reusing the same option lists and types
+ * from start-form.ts so client and server can't silently drift apart.
  *
- * Deliberately mirrors the *frontend's actual* required/optional
- * choices rather than inventing stricter rules of its own — e.g.
- * "Other" functionality detail is optional in the form UI, so it's
- * optional here too. The one field this does enforce as required is
- * the redesign URL, which the frontend also now requires whenever
- * "Redesign my existing website" is selected (see start-form.ts's
- * validateStep2) — kept in lockstep with isValidUrl so "valid" means
- * the same thing on both sides.
+ * This replaces the old project-request-validation.ts (no-payment-only
+ * path) now that every submission through /start is an inquiry — there
+ * is no separate payable-package/Stripe branch to gate here anymore.
  */
 import {
   ASSET_OPTIONS,
   BRANDING_STATUS_OPTIONS,
+  CARE_INTEREST_OPTIONS,
   CONTACT_METHOD_OPTIONS,
   FEATURE_OPTIONS,
-  CARE_INTEREST_OPTIONS,
   LAUNCH_TIMEFRAME_OPTIONS,
   PACKAGE_OPTIONS,
+  PAYMENT_PREFERENCE_OPTIONS,
   WEBSITE_NEED_OPTIONS,
   isValidEmail,
   isValidPhone,
@@ -37,6 +32,7 @@ import {
   type Feature,
   type LaunchTimeframe,
   type PackageInterest,
+  type PaymentPreference,
   type WebsiteNeed,
 } from "@/lib/start-form";
 
@@ -51,14 +47,25 @@ const MAX = {
   businessType: 200,
   serviceArea: 200,
   currentWebsiteUrl: 500,
+  requestedPages: 500,
   otherFeatureDetail: 500,
   projectDescription: 5000,
+  websiteGoals: 2000,
   designNotes: 2000,
+  additionalNotes: 2000,
+  submissionToken: 100,
 } as const;
 
 const MAX_ARRAY_ITEMS = 20;
 
-export interface ProjectRequestData {
+/** Tri-state used for "do you already have a logo/photos/content" —
+ * derived server-side from the `assets` multi-select rather than three
+ * separate form fields (see the final report for why), but modeled
+ * here as its own type since it's what actually gets stored per
+ * column on the inquiries table. */
+export type TriState = "yes" | "no" | "unsure";
+
+export interface InquiryData {
   fullName: string;
   email: string;
   phone: string;
@@ -69,22 +76,32 @@ export interface ProjectRequestData {
 
   websiteNeed: WebsiteNeed;
   currentWebsiteUrl: string;
-  packageInterest: PackageInterest;
+  requestedPages: string;
   features: Feature[];
   otherFeatureDetail: string;
 
   projectDescription: string;
+  websiteGoals: string;
   assets: Asset[];
   brandingStatus: BrandingStatus | "";
   designNotes: string;
   launchTimeframe: LaunchTimeframe | "";
   careInterest: CareInterest | "";
+  additionalNotes: string;
+
+  packageInterest: PackageInterest;
+  paymentPreference: PaymentPreference;
+
+  /** Client-generated idempotency token — see submissionToken's
+   * comment on the schema. Required so /api/inquiries can de-duplicate
+   * a retried or double-clicked submission. */
+  submissionToken: string;
 }
 
 export type ValidationResult =
   | { kind: "bot" }
   | { kind: "invalid"; message: string }
-  | { kind: "valid"; data: ProjectRequestData };
+  | { kind: "valid"; data: InquiryData };
 
 /** Trims a value that's expected to be a string, coercing anything
  * else (missing field, wrong type, object, number...) to "" rather
@@ -142,11 +159,7 @@ export function isLikelyBot(body: Record<string, unknown>): boolean {
  * legitimate. This function exists only to flag the naive case (a
  * script that POSTs directly without ever reading the field) for
  * server-side visibility. Deliberately never used to reject or
- * silently swallow a request — doing that on a value the client fully
- * controls, and that a real returning user (e.g. finishing an
- * already-filled sessionStorage draft right after a refresh) could
- * legitimately trip, would create exactly the false positives this
- * must avoid.
+ * silently swallow a request.
  */
 export function isSuspiciouslyFast(body: Record<string, unknown>): boolean {
   const loadedAt = body.loadedAt;
@@ -155,18 +168,34 @@ export function isSuspiciouslyFast(body: Record<string, unknown>): boolean {
   return elapsed >= 0 && elapsed < 300;
 }
 
+/** Derives the three has_logo/has_photos/has_content tri-state values
+ * from the validated `assets` multi-select. "none" is an explicit "no"
+ * signal for everything; an empty selection (nothing chosen either
+ * way) is "unsure" rather than "no" — a customer who skipped the
+ * question hasn't told us they lack these things. */
+export function deriveAssetTriStates(assets: Asset[]): {
+  hasLogo: TriState;
+  hasPhotos: TriState;
+  hasContent: TriState;
+} {
+  if (assets.length === 0) {
+    return { hasLogo: "unsure", hasPhotos: "unsure", hasContent: "unsure" };
+  }
+  const explicitlyNone = assets.includes("none");
+  return {
+    hasLogo: assets.includes("logo") ? "yes" : explicitlyNone ? "no" : "unsure",
+    hasPhotos: assets.includes("photos") ? "yes" : explicitlyNone ? "no" : "unsure",
+    hasContent: assets.includes("content") ? "yes" : explicitlyNone ? "no" : "unsure",
+  };
+}
+
 /**
- * The shared trust boundary for both the no-payment
- * (/api/project-request) and paid (/api/checkout) submission paths.
- * Re-derives every field from scratch from `unknown` input — never
- * trusts client-computed values — and applies exactly the rules the
- * frontend's step validators also apply, so "valid" means the same
- * thing everywhere. /api/checkout additionally requires
- * isPayablePackage(data.packageInterest) on top of this; that's a
- * business-path check, not a data-shape check, so it's kept out of
- * this function.
+ * The trust boundary for POST /api/inquiries. Re-derives every field
+ * from scratch from `unknown` input — never trusts client-computed
+ * values — and applies exactly the rules the frontend's step
+ * validators also apply, so "valid" means the same thing everywhere.
  */
-export function validateProjectRequest(body: unknown): ValidationResult {
+export function validateInquiry(body: unknown): ValidationResult {
   if (typeof body !== "object" || body === null) {
     return { kind: "invalid", message: "Malformed request." };
   }
@@ -184,17 +213,24 @@ export function validateProjectRequest(body: unknown): ValidationResult {
 
   const websiteNeedRaw = str(b.websiteNeed, 20);
   const currentWebsiteUrl = str(b.currentWebsiteUrl, MAX.currentWebsiteUrl);
-  const packageInterestRaw = str(b.packageInterest, 20);
+  const requestedPages = str(b.requestedPages, MAX.requestedPages);
   const features = sanitizeOptionArray<Feature>(b.features, FEATURE_OPTIONS);
   const otherFeatureDetail = str(b.otherFeatureDetail, MAX.otherFeatureDetail);
 
   const projectDescription = str(b.projectDescription, MAX.projectDescription);
+  const websiteGoals = str(b.websiteGoals, MAX.websiteGoals);
   const assets = sanitizeOptionArray<Asset>(b.assets, ASSET_OPTIONS);
   const brandingStatusRaw = str(b.brandingStatus, 20);
   const designNotes = str(b.designNotes, MAX.designNotes);
   const launchTimeframeRaw = str(b.launchTimeframe, 20);
   const careInterestRaw = str(b.careInterest, 20);
+  const additionalNotes = str(b.additionalNotes, MAX.additionalNotes);
+
+  const packageInterestRaw = str(b.packageInterest, 20);
+  const paymentPreferenceRaw = str(b.paymentPreference, 20);
+
   const agreedToTerms = b.agreedToTerms === true;
+  const submissionToken = str(b.submissionToken, MAX.submissionToken);
 
   if (!fullName) return { kind: "invalid", message: "Full name is required." };
   if (!email || !isValidEmail(email)) {
@@ -250,8 +286,10 @@ export function validateProjectRequest(body: unknown): ValidationResult {
   }
   const packageInterest = packageInterestRaw as PackageInterest;
 
-  // Matches the frontend exactly: "Other" functionality detail is
-  // optional even when "other" is selected in features.
+  if (!isKnownOption(paymentPreferenceRaw, PAYMENT_PREFERENCE_OPTIONS)) {
+    return { kind: "invalid", message: "Choose a valid payment preference." };
+  }
+  const paymentPreference = paymentPreferenceRaw as PaymentPreference;
 
   let brandingStatus: BrandingStatus | "" = "";
   if (brandingStatusRaw) {
@@ -277,13 +315,20 @@ export function validateProjectRequest(body: unknown): ValidationResult {
     careInterest = careInterestRaw as CareInterest;
   }
 
-  // Mirrors the Review step's one requirement (validateStep4): a
+  // Mirrors the Review step's one requirement (validateStep5): a
   // request that reached the API without the consent box checked
   // didn't come through the real form flow.
   if (!agreedToTerms) {
     return {
       kind: "invalid",
       message: "Please confirm before submitting.",
+    };
+  }
+
+  if (!submissionToken) {
+    return {
+      kind: "invalid",
+      message: "Missing submission token.",
     };
   }
 
@@ -299,15 +344,20 @@ export function validateProjectRequest(body: unknown): ValidationResult {
       serviceArea,
       websiteNeed,
       currentWebsiteUrl,
-      packageInterest,
+      requestedPages,
       features,
       otherFeatureDetail,
       projectDescription,
+      websiteGoals,
       assets,
       brandingStatus,
       designNotes,
       launchTimeframe,
       careInterest,
+      additionalNotes,
+      packageInterest,
+      paymentPreference,
+      submissionToken,
     },
   };
 }

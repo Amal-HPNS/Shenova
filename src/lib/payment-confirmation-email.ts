@@ -17,7 +17,7 @@
  *    never has access to those anyway (Stripe Checkout is hosted),
  *    and the full project brief already went out separately.
  */
-import { escapeHtml, htmlEscapeLines, stripHeaderInjection } from "@/lib/project-request-email";
+import { escapeHtml, htmlEscapeLines, stripHeaderInjection } from "@/lib/email/html";
 
 interface ReceiptInput {
   fullName: string;

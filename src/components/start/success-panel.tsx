@@ -1,30 +1,33 @@
 import { Button } from "../ui/button";
 
 interface SuccessPanelProps {
-  /** Server-generated reference ID from the /api/project-request
-   * response — never a raw database ID. */
+  /** Server-generated reference ID from the /api/inquiries response —
+   * never a raw database ID. */
   referenceId: string;
+  businessName: string;
   packageLabel: string;
-  /** True for "Custom" (scoped quote to follow); false for "unsure"
-   * (SHENOVA helps them choose a package first). Mirrors the copy
-   * used in the matching confirmation email. */
-  isScopedQuote: boolean;
+  contactMethodLabel: string;
 }
 
 /**
- * Only ever rendered after the /api/project-request submission
- * actually succeeds — see project-request-form.tsx. Never shown just
- * because the customer reached the last step. This is the
- * confirmation surface for the NO-PAYMENT path only (Custom /
- * "not sure" packages) — Starter/Business customers land on
- * /start/success instead, after Stripe redirects them back.
+ * Only ever rendered after the /api/inquiries submission actually
+ * succeeds — see project-request-form.tsx. Never shown just because
+ * the customer reached the last step. This is the ONLY confirmation
+ * surface now — there is no separate paid-checkout success page in
+ * this flow (that page, /start/success, still exists for the
+ * currently-dormant Stripe path — see the final report).
  */
-export function SuccessPanel({ referenceId, packageLabel, isScopedQuote }: SuccessPanelProps) {
+export function SuccessPanel({
+  referenceId,
+  businessName,
+  packageLabel,
+  contactMethodLabel,
+}: SuccessPanelProps) {
   return (
     <div className="text-center">
       <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-1.5 text-xs font-medium text-ink-muted">
         <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-        Request received
+        Inquiry received
       </div>
 
       <div
@@ -46,20 +49,27 @@ export function SuccessPanel({ referenceId, packageLabel, isScopedQuote }: Succe
       </div>
 
       <h2 className="mt-6 text-balance text-2xl font-extrabold leading-[1.15] tracking-tight text-ink sm:text-3xl">
-        We&apos;ve got your project details.
+        Your project inquiry has been received.
       </h2>
 
       <p className="mx-auto mt-4 max-w-md text-pretty leading-relaxed text-ink-muted">
-        No payment has been collected.{" "}
-        {isScopedQuote
-          ? "We'll review what you shared and follow up within 1–2 business days with a scoped quote for your project."
-          : "We'll review what you shared and follow up within 1–2 business days to help you find the right package."}
+        No payment has been taken. We&apos;ll review your project and contact
+        you personally — by {contactMethodLabel.toLowerCase()} — to discuss
+        the details, timeline, pricing, and next steps.
       </p>
 
-      <dl className="mx-auto mt-6 inline-flex flex-col gap-1 rounded-xl border border-border bg-surface px-5 py-3 text-left text-sm">
+      <dl className="mx-auto mt-6 inline-flex flex-col gap-1.5 rounded-xl border border-border bg-surface px-5 py-4 text-left text-sm">
         <div className="flex items-center justify-between gap-6">
-          <dt className="text-ink-muted">Interested in</dt>
+          <dt className="text-ink-muted">Business</dt>
+          <dd className="font-semibold text-ink">{businessName || "—"}</dd>
+        </div>
+        <div className="flex items-center justify-between gap-6">
+          <dt className="text-ink-muted">Package interest</dt>
           <dd className="font-semibold text-ink">{packageLabel}</dd>
+        </div>
+        <div className="flex items-center justify-between gap-6">
+          <dt className="text-ink-muted">Preferred contact</dt>
+          <dd className="font-semibold text-ink">{contactMethodLabel}</dd>
         </div>
         <div className="flex items-center justify-between gap-6">
           <dt className="text-ink-muted">Reference</dt>

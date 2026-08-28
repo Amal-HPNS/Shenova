@@ -1,20 +1,31 @@
 /**
  * Shared types, option lists, and validation for the /start Project
- * Request form. Kept separate from the components so the step files and
- * the orchestrator can both import the same source of truth.
+ * INQUIRY form. Kept separate from the components so the step files
+ * and the orchestrator can both import the same source of truth.
  *
- * Step shape (5 steps — the last two are "Review" and "Payment"):
- *   1. Your Business   — who they are, what business, where
- *   2. Your Website     — what they need, package, functionality
- *   3. Project Details  — description, assets, design notes, timeline, Care
- *   4. Review           — read-only summary + consent, before anything happens
- *   5. Payment           — Stripe Checkout redirect (Starter/Business) or
- *                          final submit with no charge (Custom/"not sure")
+ * SHENOVA runs an inquiry-first sales process (see the architecture
+ * report): submitting this form never charges anyone. It records a
+ * detailed project inquiry, SHENOVA reviews it and reaches out
+ * personally, and only after both sides agree does any payment
+ * conversation happen — entirely outside this form, later.
+ *
+ * Step shape (5 steps, all of them real form/review screens — there is
+ * no payment step and nothing here ever calls Stripe):
+ *   1. Your Business              — who they are, what business, where
+ *   2. Your Website                — what they need, features, pages
+ *   3. Project Details             — description, goals, assets, timeline
+ *   4. Plan & Payment Preference   — package interest + how they'd
+ *                                    prefer to pay (interest only —
+ *                                    see isPayablePackage's removal
+ *                                    note below)
+ *   5. Review & Submit             — read-only summary + consent,
+ *                                    explicit "no payment today" copy
  */
 
 export type ContactMethod = "email" | "text" | "phone";
 export type WebsiteNeed = "new" | "redesign";
-export type PackageInterest = "starter" | "business" | "custom" | "unsure";
+export type PackageInterest = "starter" | "business" | "max" | "unsure";
+export type PaymentPreference = "one_time" | "monthly" | "unsure";
 export type Feature =
   | "contact-form"
   | "booking"
@@ -38,21 +49,6 @@ export type CareInterest = "yes" | "maybe" | "no";
 export type BrandingStatus = "existing" | "refresh" | "new";
 export type LaunchTimeframe = "asap" | "few-weeks" | "flexible" | "specific";
 
-/** Packages with a fixed, publicly-posted one-time price go through
- * real Stripe Checkout at that exact price. "Custom" is explicitly
- * "starting at $499" (scoped per project) and "unsure" has no chosen
- * package at all — neither has a price a server can safely charge
- * without a human setting the real scoped amount first, so both are
- * submitted as a request with no payment collected, same as today.
- * This is the single source of truth both the form and the server use
- * to decide which path a submission takes — see /api/checkout and
- * /api/project-request. */
-export function isPayablePackage(
-  pkg: PackageInterest | ""
-): pkg is "starter" | "business" {
-  return pkg === "starter" || pkg === "business";
-}
-
 export interface StartFormState {
   // Step 1 — Your Business
   fullName: string;
@@ -66,19 +62,27 @@ export interface StartFormState {
   // Step 2 — Your Website
   websiteNeed: WebsiteNeed | "";
   currentWebsiteUrl: string;
-  packageInterest: PackageInterest | "";
+  requestedPages: string;
   features: Feature[];
   otherFeatureDetail: string;
 
   // Step 3 — Project Details
   projectDescription: string;
+  websiteGoals: string;
   assets: Asset[];
   brandingStatus: BrandingStatus | "";
   designNotes: string;
   launchTimeframe: LaunchTimeframe | "";
   careInterest: CareInterest | "";
+  additionalNotes: string;
 
-  // Step 4 — Review
+  // Step 4 — Plan & Payment Preference (interest only — see
+  // isPayablePackage's removal note in this file's history; nothing
+  // here charges anyone or creates a Stripe subscription)
+  packageInterest: PackageInterest | "";
+  paymentPreference: PaymentPreference | "";
+
+  // Step 5 — Review & Submit
   agreedToTerms: boolean;
 }
 
@@ -93,28 +97,36 @@ export const EMPTY_FORM_STATE: StartFormState = {
 
   websiteNeed: "",
   currentWebsiteUrl: "",
-  packageInterest: "",
+  requestedPages: "",
   features: [],
   otherFeatureDetail: "",
 
   projectDescription: "",
+  websiteGoals: "",
   assets: [],
   brandingStatus: "",
   designNotes: "",
   launchTimeframe: "",
   careInterest: "",
+  additionalNotes: "",
+
+  packageInterest: "",
+  paymentPreference: "",
 
   agreedToTerms: false,
 };
 
-export const STORAGE_KEY = "shenova.start.request.v2";
+// Bumped from v2 — the form's shape changed (new inquiry-first fields,
+// no payment step), so a v2 draft sitting in an old tab's
+// sessionStorage is deliberately never restored into the new shape.
+export const STORAGE_KEY = "shenova.start.inquiry.v3";
 
 export const STEPS = [
   { number: 1, label: "Your Business" },
   { number: 2, label: "Your Website" },
   { number: 3, label: "Project Details" },
-  { number: 4, label: "Review" },
-  { number: 5, label: "Payment" },
+  { number: 4, label: "Plan & Payment" },
+  { number: 5, label: "Review & Submit" },
 ] as const;
 
 export const CONTACT_METHOD_OPTIONS: { value: ContactMethod; label: string }[] = [
@@ -131,7 +143,7 @@ export const WEBSITE_NEED_OPTIONS: {
   {
     value: "new",
     label: "A brand-new website",
-    description: "Starting from scratch.",
+    description: "I don't have a website yet.",
   },
   {
     value: "redesign",
@@ -140,26 +152,44 @@ export const WEBSITE_NEED_OPTIONS: {
   },
 ];
 
-/** Prices here are display copy only — the server NEVER trusts a
- * client-supplied amount. The actual charge for Starter/Business is
- * computed server-side in src/lib/stripe.ts from these exact figures,
- * so this is the one place either would ever need to change. */
+/** Display names only — no prices baked in, since the price a
+ * customer sees now depends on payment preference too (one-time vs.
+ * monthly) and lives in src/lib/pricing.ts. Use PRICING_CONFIG (and
+ * the Step 4 UI) wherever an actual dollar figure needs to be shown. */
 export const PACKAGE_OPTIONS: {
   value: PackageInterest;
   label: string;
   description: string;
 }[] = [
-  { value: "starter", label: "Starter — $150", description: "Up to 3 pages" },
-  { value: "business", label: "Business — $299", description: "Up to 7 pages" },
-  {
-    value: "custom",
-    label: "Custom — Starting at $499",
-    description: "Advanced or larger projects. We'll follow up with a scoped quote before anything is charged.",
-  },
+  { value: "starter", label: "Starter", description: "Up to 3 pages" },
+  { value: "business", label: "Business", description: "Up to 7 pages" },
+  { value: "max", label: "Max", description: "The most complete package — larger sites, e-commerce, advanced integrations" },
   {
     value: "unsure",
     label: "I'm not sure — help me choose",
-    description: "We'll help you find the right fit before anything is charged.",
+    description: "We'll help you find the right fit. Nothing is charged today either way.",
+  },
+];
+
+export const PAYMENT_PREFERENCE_OPTIONS: {
+  value: PaymentPreference;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "one_time",
+    label: "One-time payment",
+    description: "Pay once for the build.",
+  },
+  {
+    value: "monthly",
+    label: "Monthly payment",
+    description: "Spread the cost out over time.",
+  },
+  {
+    value: "unsure",
+    label: "Not sure yet",
+    description: "We can go over the options when we talk.",
   },
 ];
 
@@ -298,7 +328,8 @@ export function validateStep1(state: StartFormState): FieldErrors {
   return errors;
 }
 
-/** Step 2 validation — what they need, and which package interests them. */
+/** Step 2 validation — what they need for the website itself. Package
+ * choice now lives in Step 4, not here. */
 export function validateStep2(state: StartFormState): FieldErrors {
   const errors: FieldErrors = {};
 
@@ -316,24 +347,37 @@ export function validateStep2(state: StartFormState): FieldErrors {
     }
   }
 
-  if (!state.packageInterest)
-    errors.packageInterest = "Choose an option — \"not sure\" is fine.";
-
   return errors;
 }
 
 /**
- * Step 3 is intentionally low-friction: nothing new added here is
- * marked "Required" in the brief, so there's nothing to block
- * submission on. Kept as a function (rather than an empty object) so
- * validation stays consistent and easy to extend later.
+ * Step 3 is intentionally low-friction: nothing here is marked
+ * "Required" in the brief, so there's nothing to block submission on.
+ * Kept as a function (rather than an empty object) so validation stays
+ * consistent and easy to extend later.
  */
 export function validateStep3(): FieldErrors {
   return {};
 }
 
-/** Step 4 (Review) has exactly one requirement: the consent checkbox. */
+/** Step 4 — Plan & Payment Preference. Both are required: SHENOVA
+ * needs to know at minimum "which package are you interested in" (an
+ * explicit "not sure" is a fully valid, encouraged answer) and "how
+ * would you prefer to pay" (an explicit "not sure yet" is likewise
+ * valid) before the inquiry is complete enough to review. */
 export function validateStep4(state: StartFormState): FieldErrors {
+  const errors: FieldErrors = {};
+  if (!state.packageInterest)
+    errors.packageInterest = "Choose an option — \"not sure\" is fine.";
+  if (!state.paymentPreference)
+    errors.paymentPreference = "Choose an option — \"not sure yet\" is fine.";
+  return errors;
+}
+
+/** Step 5 (Review & Submit) has exactly one requirement: the consent
+ * checkbox, which itself makes explicit that no payment is being
+ * taken today. */
+export function validateStep5(state: StartFormState): FieldErrors {
   const errors: FieldErrors = {};
   if (!state.agreedToTerms) {
     errors.agreedToTerms = "Please confirm before continuing.";

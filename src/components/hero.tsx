@@ -5,7 +5,7 @@ const trustItems = [
   "Ready in as little as 24h",
   "Mobile-optimized",
   "Modern custom design",
-  "Starting at $150",
+  "Starting at $199",
 ];
 
 export function Hero() {
@@ -40,13 +40,14 @@ export function Hero() {
           </h1>
 
           <p className="mx-auto mt-6 max-w-xl text-pretty text-base leading-relaxed text-ink-muted sm:text-lg">
-            Professional websites starting at $150, ready in as little as 24
-            hours. Built fast. Designed right. Ready to grow.
+            Professional websites starting at $199, ready in as little as 24
+            hours. Tell us about your business — we&apos;ll review your
+            project and follow up personally. No payment required to start.
           </p>
 
           <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Button href="/start" variant="primary" className="w-full sm:w-auto">
-              Get My Website
+              Start Your Project
             </Button>
             <Button href="#pricing" variant="secondary" className="w-full sm:w-auto">
               See Pricing

@@ -7,7 +7,7 @@ const faqs = [
   {
     question: "How fast can my website be ready?",
     answer:
-      "Eligible Starter and Business projects can be ready in as little as 24 hours once we have the content, branding, and information we need. Custom projects vary depending on scope.",
+      "Eligible Starter and Business projects can be ready in as little as 24 hours once we have the content, branding, and information we need. Max projects vary depending on scope.",
   },
   {
     question: "What do I need to send you?",
@@ -27,12 +27,12 @@ const faqs = [
   {
     question: "Can you build a website for my type of business?",
     answer:
-      "Most likely, yes. We build for restaurants, automotive, contractors, professional services, e-commerce, churches and nonprofits, personal brands, startups, and more. Unusually advanced or specialized needs are reviewed as a Custom project.",
+      "Most likely, yes. We build for restaurants, automotive, contractors, professional services, e-commerce, churches and nonprofits, personal brands, startups, and more. Unusually advanced or specialized needs are reviewed as a Max project.",
   },
   {
     question: "How do revisions work?",
     answer:
-      "Starter includes 1 revision, Business includes 2, and Custom includes 3 — each a round of changes after you review the build. Need ongoing changes after launch? That's what Website Care is for.",
+      "Starter includes 1 revision, Business includes 2, and Max includes 3 — each a round of changes after you review the build. Need ongoing changes after launch? That's what Website Care is for.",
   },
   {
     question: "What does Website Care include?",
@@ -42,7 +42,7 @@ const faqs = [
   {
     question: "Can you build online stores or accept payments?",
     answer:
-      "Yes — e-commerce and payment functionality fall under Custom projects starting at $499. Any third-party platform or processing fees are separate.",
+      "Yes — e-commerce and payment functionality fall under Max projects, starting at $499. Any third-party platform or processing fees are separate.",
   },
   {
     question: "Will my website work on phones?",
@@ -50,9 +50,14 @@ const faqs = [
       "Yes. Every SHENOVA site is built responsive, so it works across desktop, tablet, and mobile screens.",
   },
   {
-    question: "What happens after I choose a package?",
+    question: "What happens after I submit a project inquiry?",
     answer:
-      "You tell us what you need, we design and build the site, you review it and use your included revisions, and then we launch. From there, Website Care is available if you want ongoing updates.",
+      "No payment is taken when you submit. We review your project and reach out personally to discuss scope, timeline, and pricing — and may put together a sample or concept. Once we're both ready to move forward, we arrange payment, then design and build your site, and you review it using your included revisions before we launch.",
+  },
+  {
+    question: "Do I have to pay anything to get started?",
+    answer:
+      "No. Telling us about your project is completely free and doesn't obligate you to anything. Payment is only arranged after we've talked through your project and you decide to move forward.",
   },
 ];
 

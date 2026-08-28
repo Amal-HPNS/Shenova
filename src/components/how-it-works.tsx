@@ -6,21 +6,21 @@ import { Button } from "./ui/button";
 const steps = [
   {
     number: "01",
-    title: "Tell Us What You Need",
+    title: "Tell Us About Your Project",
     description:
-      "Select a package or start a project, then share your branding, content, images, and the functionality you need.",
+      "Share your business, your goals, and what you're looking for. No payment required — we review every project personally.",
   },
   {
     number: "02",
-    title: "We Build It",
+    title: "We Talk It Through",
     description:
-      "We design and build your site around your business and goals. For eligible projects, it's ready in as little as 24 hours once we have what we need.",
+      "We reach out to discuss scope, timeline, and pricing, and may put together a sample or concept before anything is agreed.",
   },
   {
     number: "03",
-    title: "Review & Launch",
+    title: "Build, Review & Launch",
     description:
-      "Review the result, use your included revisions, and approve — then we launch. Add optional Website Care afterward for ongoing normal updates.",
+      "Once we're both ready to move forward, we design and build your site, you review it and use your included revisions, then we launch.",
   },
 ];
 
@@ -191,7 +191,7 @@ export function HowItWorks() {
 
         <div className="mt-16 flex justify-center sm:mt-20">
           <Button href="/start" variant="primary">
-            Get My Website
+            Start Your Project
           </Button>
         </div>
       </div>

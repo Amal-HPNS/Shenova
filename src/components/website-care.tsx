@@ -17,7 +17,7 @@ const included = [
  * Deliberately not a fourth pricing card — one large split panel instead,
  * so "Care" reads as a lightweight continuation of the build/launch
  * relationship rather than another tier to compare against Starter /
- * Business / Custom.
+ * Business / Max.
  */
 export function WebsiteCare() {
   return (

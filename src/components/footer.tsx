@@ -33,7 +33,7 @@ export function Footer() {
               business, and ready to grow with you.
             </p>
             <Button href="/start" variant="primary" className="mt-6">
-              Get My Website
+              Start Your Project
             </Button>
           </div>
 

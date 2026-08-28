@@ -16,11 +16,12 @@ interface StepDetailsProps {
 }
 
 /**
- * The inline "Review your request" summary that used to live at the
- * bottom of this step now has its own dedicated step (StepReview,
- * step 4) — a customer should see everything they entered, including
- * this step's own fields, before continuing, not just what came
- * before it.
+ * Step 3 — Project Details. The "Assets you have" checkboxes below
+ * are also how has_logo / has_photos / has_content get derived
+ * server-side (see deriveAssetTriStates in inquiry-validation.ts) —
+ * deliberately not three separate yes/no questions, to keep this step
+ * quick rather than turning "do you have a logo?" into its own
+ * decision point.
  */
 export function StepDetails({ state, update }: StepDetailsProps) {
   return (
@@ -31,6 +32,15 @@ export function StepDetails({ state, update }: StepDetailsProps) {
         value={state.projectDescription}
         onChange={(v) => update("projectDescription", v)}
         placeholder="Briefly describe what you'd like your website to do or what you have in mind."
+      />
+
+      <TextAreaField
+        label="What are your goals for the website?"
+        optionalHint
+        value={state.websiteGoals}
+        onChange={(v) => update("websiteGoals", v)}
+        placeholder="e.g. more bookings, look more established, sell online, explain your services clearly..."
+        rows={3}
       />
 
       <CheckboxCardGroup
@@ -85,6 +95,15 @@ export function StepDetails({ state, update }: StepDetailsProps) {
           columns={2}
         />
       </div>
+
+      <TextAreaField
+        label="Anything else you want SHENOVA to know?"
+        optionalHint
+        value={state.additionalNotes}
+        onChange={(v) => update("additionalNotes", v)}
+        placeholder="Anything not covered above — we're listening."
+        rows={3}
+      />
     </div>
   );
 }

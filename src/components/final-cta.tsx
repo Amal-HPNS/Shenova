@@ -35,9 +35,10 @@ export function FinalCta() {
             </h2>
 
             <p className="mx-auto mt-5 max-w-lg text-pretty leading-relaxed text-ink-muted">
-              Professional websites starting at $150 — a simple process,
+              Professional websites starting at $199 — a simple process,
               fast turnaround for eligible projects, and none of the
-              traditional agency back-and-forth.
+              traditional agency back-and-forth. No payment required to
+              submit your project.
             </p>
 
             <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
@@ -46,7 +47,7 @@ export function FinalCta() {
                 variant="primary"
                 className="w-full sm:w-auto"
               >
-                Get My Website
+                Start Your Project
                 <span aria-hidden="true">→</span>
               </Button>
               <Button

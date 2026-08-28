@@ -9,10 +9,11 @@ import {
   FEATURE_OPTIONS,
   LAUNCH_TIMEFRAME_OPTIONS,
   PACKAGE_OPTIONS,
+  PAYMENT_PREFERENCE_OPTIONS,
   WEBSITE_NEED_OPTIONS,
-  isPayablePackage,
   labelFor,
 } from "@/lib/start-form";
+import { isPackageId, currentMonthlyPrice, formatUSD, PRICING_CONFIG } from "@/lib/pricing";
 import Link from "next/link";
 
 interface StepReviewProps {
@@ -65,16 +66,17 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * Step 4 — the one dedicated read-only review the brief asked for
- * ("review screen before payment"). Replaces the inline summary that
- * used to live at the bottom of Project Details — a customer should
- * see everything they entered, including that step's own fields,
- * before committing. Each section links back to the step that owns
- * it rather than requiring Back-Back-Back navigation.
+ * Step 5 — Review & Submit. The one dedicated read-only review before
+ * the customer submits. Each section links back to the step that owns
+ * it rather than requiring Back-Back-Back navigation. This is also
+ * where SHENOVA's one non-negotiable inquiry-first rule gets stated in
+ * plain language: no payment is being taken today.
  */
 export function StepReview({ state, errors, update, goToStep }: StepReviewProps) {
   const packageLabel = labelFor(PACKAGE_OPTIONS, state.packageInterest) ?? "—";
-  const payable = isPayablePackage(state.packageInterest);
+  const paymentPreferenceLabel =
+    labelFor(PAYMENT_PREFERENCE_OPTIONS, state.paymentPreference) ?? "—";
+  const hasChosenPackage = isPackageId(state.packageInterest);
 
   return (
     <div className="space-y-6">
@@ -99,7 +101,7 @@ export function StepReview({ state, errors, update, goToStep }: StepReviewProps)
         {state.websiteNeed === "redesign" && (
           <Row label="Current website" value={state.currentWebsiteUrl || "—"} />
         )}
-        <Row label="Package" value={packageLabel} />
+        <Row label="Pages requested" value={state.requestedPages || "—"} />
         <Row label="Functionality" value={listLabels(state.features, FEATURE_OPTIONS)} />
         {state.features.includes("other") && (
           <Row label="Other functionality" value={state.otherFeatureDetail || "—"} />
@@ -108,6 +110,7 @@ export function StepReview({ state, errors, update, goToStep }: StepReviewProps)
 
       <Section title="Project Details" step={3} goToStep={goToStep}>
         <Row label="Description" value={state.projectDescription || "—"} />
+        <Row label="Goals for the website" value={state.websiteGoals || "—"} />
         <Row label="Assets you have" value={listLabels(state.assets, ASSET_OPTIONS)} />
         <Row
           label="Branding status"
@@ -122,24 +125,27 @@ export function StepReview({ state, errors, update, goToStep }: StepReviewProps)
           label="Website Care"
           value={state.careInterest ? labelFor(CARE_INTEREST_OPTIONS, state.careInterest) ?? "—" : "—"}
         />
+        <Row label="Anything else" value={state.additionalNotes || "—"} />
       </Section>
 
-      <div className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-        <p className="text-sm text-ink-muted">
-          {payable ? (
-            <>
-              You&apos;re about to be redirected to Stripe&apos;s secure checkout to
-              pay for the <span className="font-semibold text-ink">{packageLabel}</span> package. Your
-              project details above have already been recorded — nothing more
-              to fill out after payment.
-            </>
-          ) : (
-            <>
-              No payment is collected for the{" "}
-              <span className="font-semibold text-ink">{packageLabel}</span> option.
-              We&apos;ll follow up using your preferred contact method.
-            </>
-          )}
+      <Section title="Plan & Payment Preference" step={4} goToStep={goToStep}>
+        <Row label="Package interest" value={packageLabel} />
+        {hasChosenPackage && (
+          <Row
+            label="Listed pricing"
+            value={`${formatUSD(PRICING_CONFIG[state.packageInterest as "starter" | "business" | "max"].oneTime)} one-time or ${formatUSD(currentMonthlyPrice(state.packageInterest as "starter" | "business" | "max"))}/mo`}
+          />
+        )}
+        <Row label="Payment preference" value={paymentPreferenceLabel} />
+      </Section>
+
+      <div className="rounded-2xl border border-primary/30 bg-primary/5 p-5 sm:p-6">
+        <p className="text-sm font-semibold text-ink">No payment is required today.</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+          After you submit your project, we&apos;ll review the details and contact
+          you personally — using your preferred contact method — to discuss the
+          project, timeline, pricing, and next steps. Nothing is charged, and
+          submitting this form is not a purchase.
         </p>
 
         <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background px-4 py-3.5 text-sm transition-colors hover:border-border-strong">

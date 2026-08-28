@@ -2,19 +2,22 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
+  CONTACT_METHOD_OPTIONS,
   EMPTY_FORM_STATE,
   PACKAGE_OPTIONS,
+  PAYMENT_PREFERENCE_OPTIONS,
   STEPS,
   STORAGE_KEY,
   hasErrors,
-  isPayablePackage,
   labelFor,
   validateStep1,
   validateStep2,
   validateStep3,
   validateStep4,
+  validateStep5,
   type FieldErrors,
   type PackageInterest,
+  type PaymentPreference,
   type StartFormState,
 } from "@/lib/start-form";
 import { Button } from "../ui/button";
@@ -22,17 +25,14 @@ import { StepIndicator } from "./step-indicator";
 import { StepAboutYou } from "./step-about-you";
 import { StepWebsite } from "./step-website";
 import { StepDetails } from "./step-details";
+import { StepPlan } from "./step-plan";
 import { StepReview } from "./step-review";
 import { SuccessPanel } from "./success-panel";
 
-// The last step the customer actually fills in and validates through
-// — "Review" (step 4). Step 5, "Payment", is not a form screen; it's
-// the transient state shown only while a payable package's checkout
-// redirect is in flight (see currentStep === 5 below). A no-payment
-// submission never visits step 5 at all — it goes straight from
-// step 4's submit action to the success panel.
-const FORM_STEPS = 4;
-const LAST_INDICATOR_STEP = STEPS.length;
+// All 5 steps are real, validated form/review screens — there is no
+// separate transient "payment" step. Submitting an inquiry never
+// calls Stripe; see /api/inquiries and the final architecture report.
+const FORM_STEPS = STEPS.length; // 5
 
 type SubmitStatus = "idle" | "submitting" | "success" | "error";
 
@@ -41,21 +41,22 @@ interface SubmitResult {
 }
 
 /**
- * Submits the no-payment request to /api/project-request. The route
- * handler re-validates everything independently — this call is not a
- * trust boundary, just the transport. Throws on any non-success
- * response so the caller's try/catch handles all failure paths
- * uniformly (network failure, non-2xx, malformed JSON).
+ * Submits the inquiry to /api/inquiries. The route handler
+ * re-validates everything independently — this call is not a trust
+ * boundary, just the transport. Throws on any non-success response so
+ * the caller's try/catch handles all failure paths uniformly (network
+ * failure, non-2xx, malformed JSON).
  */
-async function submitProjectRequest(
+async function submitInquiry(
   data: StartFormState,
   honeypot: string,
-  loadedAt: number
+  loadedAt: number,
+  submissionToken: string
 ): Promise<SubmitResult> {
-  const response = await fetch("/api/project-request", {
+  const response = await fetch("/api/inquiries", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...data, honeypot, loadedAt }),
+    body: JSON.stringify({ ...data, honeypot, loadedAt, submissionToken }),
   });
 
   const result = (await response.json().catch(() => null)) as {
@@ -70,49 +71,35 @@ async function submitProjectRequest(
   return { referenceId: result.referenceId ?? "" };
 }
 
-/** Starts a Stripe Checkout session for a payable package and returns
- * the hosted checkout URL to redirect to. Same trust-boundary note as
- * above — the server independently re-validates and re-derives the
- * price; nothing here is treated as authoritative. */
-async function startCheckout(
-  data: StartFormState,
-  honeypot: string,
-  loadedAt: number
-): Promise<{ url: string }> {
-  const response = await fetch("/api/checkout", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...data, honeypot, loadedAt }),
-  });
-
-  const result = (await response.json().catch(() => null)) as {
-    ok?: boolean;
-    url?: string;
-  } | null;
-
-  if (!response.ok || !result?.ok || !result.url) {
-    throw new Error("Checkout failed to start.");
-  }
-
-  return { url: result.url };
-}
-
 function isKnownPackage(value: string): value is PackageInterest {
   return PACKAGE_OPTIONS.some((o) => o.value === value);
 }
 
-/** Applies a query-param-selected package/Care interest to a fresh
- * empty form only — never overrides an in-progress draft (a customer
- * partway through the form has already made a real choice, which a
- * stale or re-clicked link shouldn't silently overwrite). */
+function isKnownPaymentPreference(value: string): value is PaymentPreference {
+  return PAYMENT_PREFERENCE_OPTIONS.some((o) => o.value === value);
+}
+
+/** Applies query-param-selected package/payment preference/Care
+ * interest to a fresh empty form only — never overrides an
+ * in-progress draft (a customer partway through the form has already
+ * made a real choice, which a stale or re-clicked link shouldn't
+ * silently overwrite). Still fully changeable afterward — see Step 4. */
 function applyInitialSelections(
   state: StartFormState,
   initialPackage?: string,
+  initialPaymentPreference?: string,
   initialCare?: string
 ): StartFormState {
   let next = state;
   if (!next.packageInterest && initialPackage && isKnownPackage(initialPackage)) {
     next = { ...next, packageInterest: initialPackage };
+  }
+  if (
+    !next.paymentPreference &&
+    initialPaymentPreference &&
+    isKnownPaymentPreference(initialPaymentPreference)
+  ) {
+    next = { ...next, paymentPreference: initialPaymentPreference };
   }
   if (!next.careInterest && initialCare) {
     next = { ...next, careInterest: "yes" };
@@ -134,15 +121,22 @@ function applyInitialSelections(
  */
 function loadDraft(
   initialPackage?: string,
+  initialPaymentPreference?: string,
   initialCare?: string
 ): { state: StartFormState; step: number } {
   if (typeof window === "undefined") {
-    return { state: applyInitialSelections(EMPTY_FORM_STATE, initialPackage, initialCare), step: 1 };
+    return {
+      state: applyInitialSelections(EMPTY_FORM_STATE, initialPackage, initialPaymentPreference, initialCare),
+      step: 1,
+    };
   }
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return { state: applyInitialSelections(EMPTY_FORM_STATE, initialPackage, initialCare), step: 1 };
+      return {
+        state: applyInitialSelections(EMPTY_FORM_STATE, initialPackage, initialPaymentPreference, initialCare),
+        step: 1,
+      };
     }
     const parsed = JSON.parse(raw) as {
       state?: Partial<StartFormState>;
@@ -155,12 +149,27 @@ function loadDraft(
     return {
       state: parsed.state
         ? { ...EMPTY_FORM_STATE, ...parsed.state }
-        : applyInitialSelections(EMPTY_FORM_STATE, initialPackage, initialCare),
+        : applyInitialSelections(EMPTY_FORM_STATE, initialPackage, initialPaymentPreference, initialCare),
       step,
     };
   } catch {
-    return { state: applyInitialSelections(EMPTY_FORM_STATE, initialPackage, initialCare), step: 1 };
+    return {
+      state: applyInitialSelections(EMPTY_FORM_STATE, initialPackage, initialPaymentPreference, initialCare),
+      step: 1,
+    };
   }
+}
+
+/** Generates a per-mount idempotency token (see submission_token on
+ * the inquiries table) using the Web Crypto API available in every
+ * modern browser; falls back to a timestamp+random string on the
+ * vanishingly rare browser without crypto.randomUUID rather than
+ * throwing. */
+function generateSubmissionToken(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 interface ProjectRequestFormProps {
@@ -168,17 +177,24 @@ interface ProjectRequestFormProps {
    * arriving here (e.g. /start?package=business). Only applied to a
    * fresh form — see applyInitialSelections. */
   initialPackage?: string;
+  /** Pre-selects a payment preference chosen alongside the package
+   * (e.g. /start?package=max&paymentPreference=monthly). */
+  initialPaymentPreference?: string;
   /** Pre-selects "yes" for Website Care interest (e.g. /start?care=1),
    * from the Website Care section's CTA. */
   initialCare?: string;
 }
 
-export function ProjectRequestForm({ initialPackage, initialCare }: ProjectRequestFormProps) {
+export function ProjectRequestForm({
+  initialPackage,
+  initialPaymentPreference,
+  initialCare,
+}: ProjectRequestFormProps) {
   // Identical on server and client for the very first render — no
   // sessionStorage read here. See loadDraft's comment and the
   // mount effect below for why.
   const [state, setState] = useState<StartFormState>(() =>
-    applyInitialSelections(EMPTY_FORM_STATE, initialPackage, initialCare)
+    applyInitialSelections(EMPTY_FORM_STATE, initialPackage, initialPaymentPreference, initialCare)
   );
   const [currentStep, setCurrentStep] = useState(1);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -191,8 +207,13 @@ export function ProjectRequestForm({ initialPackage, initialCare }: ProjectReque
   // Captured once per mount, not per render. Sent to the server purely
   // as a minor, non-authoritative signal (a caller controls this value
   // completely, so it's never treated as real security) — see
-  // isSuspiciouslyFast in project-request-validation.ts.
+  // isSuspiciouslyFast in inquiry-validation.ts.
   const [loadedAt] = useState(() => Date.now());
+  // One idempotency token per mount — sent with every submit attempt
+  // for this form session, so a double-click or a client-side retry
+  // after a dropped response always carries the SAME token and the
+  // server can recognize it as the same inquiry rather than a new one.
+  const [submissionToken] = useState(() => generateSubmissionToken());
   // Guards the persist-effect below from writing the initial (empty)
   // render's state back over a real saved draft before the mount
   // effect has had a chance to load it — see both effects' comments.
@@ -200,32 +221,25 @@ export function ProjectRequestForm({ initialPackage, initialCare }: ProjectReque
 
   // Loads any real draft AFTER the first (hydration-safe, always-empty)
   // render commits — see loadDraft's comment for why this can't run
-  // any earlier. Runs once per mount only. This is a deliberate,
-  // narrow exception to "don't setState in an effect": there's no
-  // external-system subscription to model here, just a one-time
-  // read of sessionStorage that has to happen post-hydration —
-  // exactly the case React's own docs carve out for synchronizing
-  // from an external store on mount.
+  // any earlier. Runs once per mount only.
   useEffect(() => {
-    const draft = loadDraft(initialPackage, initialCare);
+    const draft = loadDraft(initialPackage, initialPaymentPreference, initialCare);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional post-hydration draft restore, see comment above
     setState(draft.state);
     setCurrentStep(draft.step);
     draftLoadedRef.current = true;
-    // Deliberately mount-only: initialPackage/initialCare come from
-    // the URL at page load and aren't expected to change during the
-    // component's lifetime.
+    // Deliberately mount-only: initialPackage/initialPaymentPreference/
+    // initialCare come from the URL at page load and aren't expected
+    // to change during the component's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Persist the draft on every change so an accidental refresh doesn't
   // destroy progress. sessionStorage.setItem is a side effect on an
   // external system, not a setState call, so this is exactly what
-  // useEffect is for. Only steps 1–4 are ever persisted as "step" —
-  // step 5 is a transient redirect state, never something to resume
-  // into after a refresh. Skipped until the mount effect above has
-  // run once, so the very first (always-empty) render never
-  // overwrites a real draft still sitting in sessionStorage.
+  // useEffect is for. Skipped until the mount effect above has run
+  // once, so the very first (always-empty) render never overwrites a
+  // real draft still sitting in sessionStorage.
   useEffect(() => {
     if (!draftLoadedRef.current) return;
     try {
@@ -260,7 +274,9 @@ export function ProjectRequestForm({ initialPackage, initialCare }: ProjectReque
         ? validateStep1(state)
         : currentStep === 2
           ? validateStep2(state)
-          : validateStep3();
+          : currentStep === 3
+            ? validateStep3()
+            : validateStep4(state);
 
     if (hasErrors(stepErrors)) {
       setErrors(stepErrors);
@@ -279,9 +295,9 @@ export function ProjectRequestForm({ initialPackage, initialCare }: ProjectReque
   }
 
   // Belt-and-suspenders against accidental early submission: Enter
-  // inside a text input on steps 1–3 is swallowed rather than left to
-  // trigger native form submission. Step 4 (Review) is where the real
-  // submit action lives, so Enter is allowed through there.
+  // inside a text input on steps 1–4 is swallowed rather than left to
+  // trigger native form submission. Step 5 (Review & Submit) is where
+  // the real submit action lives, so Enter is allowed through there.
   function handleFormKeyDown(e: KeyboardEvent<HTMLFormElement>) {
     if (e.key !== "Enter" || currentStep === FORM_STEPS) return;
     const target = e.target as HTMLElement;
@@ -293,37 +309,16 @@ export function ProjectRequestForm({ initialPackage, initialCare }: ProjectReque
     if (currentStep !== FORM_STEPS) return; // never submit before Review
     if (status === "submitting") return; // defense-in-depth against duplicate submits
 
-    const reviewErrors = validateStep4(state);
+    const reviewErrors = validateStep5(state);
     if (hasErrors(reviewErrors)) {
       setErrors(reviewErrors);
       return;
     }
     setErrors({});
-
-    const payable = isPayablePackage(state.packageInterest);
     setStatus("submitting");
 
-    if (payable) {
-      // Advance the progress indicator to "Payment" while the redirect
-      // is being prepared — purely visual, not persisted as a resumable
-      // step (see the sessionStorage effect above).
-      setCurrentStep(5);
-      try {
-        const { url } = await startCheckout(state, honeypot, loadedAt);
-        // Full navigation, not client-side routing — Stripe Checkout is
-        // a separate hosted page. The draft is deliberately NOT cleared
-        // here: if the customer cancels and returns, their in-progress
-        // data should still be there (see /start/canceled).
-        window.location.href = url;
-      } catch {
-        setStatus("error");
-        setCurrentStep(FORM_STEPS);
-      }
-      return;
-    }
-
     try {
-      const result = await submitProjectRequest(state, honeypot, loadedAt);
+      const result = await submitInquiry(state, honeypot, loadedAt, submissionToken);
       // Only clear the draft once the server has actually confirmed
       // success — a failed request must leave both the on-screen
       // state and the sessionStorage draft untouched so nothing the
@@ -342,19 +337,19 @@ export function ProjectRequestForm({ initialPackage, initialCare }: ProjectReque
 
   if (status === "success") {
     const packageLabel = labelFor(PACKAGE_OPTIONS, state.packageInterest) ?? "your project";
+    const contactMethodLabel =
+      labelFor(CONTACT_METHOD_OPTIONS, state.preferredContact) ?? "your preferred method";
     return (
       <div className="rounded-3xl border border-border bg-surface/60 p-6 sm:p-10">
         <SuccessPanel
           referenceId={referenceId || "—"}
+          businessName={state.businessName}
           packageLabel={packageLabel}
-          isScopedQuote={state.packageInterest === "custom"}
+          contactMethodLabel={contactMethodLabel}
         />
       </div>
     );
   }
-
-  const payable = isPayablePackage(state.packageInterest);
-  const redirecting = currentStep === 5;
 
   return (
     <div>
@@ -365,137 +360,117 @@ export function ProjectRequestForm({ initialPackage, initialCare }: ProjectReque
         </div>
 
         <h1 className="mt-5 text-balance text-3xl font-extrabold leading-[1.15] tracking-tight text-ink sm:text-4xl">
-          Tell us about your website.
+          Tell us about your business.
         </h1>
 
         <p className="mx-auto mt-4 max-w-xl text-pretty leading-relaxed text-ink-muted">
-          Answer a few quick questions about your business and what
-          you&apos;re looking for. We&apos;ll review your project and get
-          back to you with the next steps.
+          Answer a few quick questions and share what you&apos;re looking for.
+          We review every project and follow up personally to talk through
+          the details before anything moves forward.
         </p>
 
-        <p className="mt-3 text-sm text-ink-muted">
-          {payable
-            ? "Starter and Business packages are paid securely via Stripe after you review your details."
-            : "No payment required to submit a request."}
+        <p className="mt-3 text-sm font-medium text-primary">
+          No payment is required to submit your project.
         </p>
       </div>
 
       <div className="mt-10 rounded-3xl border border-border bg-surface/60 p-6 sm:mt-12 sm:p-10">
-        <StepIndicator current={Math.min(currentStep, LAST_INDICATOR_STEP)} />
+        <StepIndicator current={currentStep} />
 
-        {redirecting ? (
-          <div className="mt-10 py-6 text-center">
-            <div
-              className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary"
-              aria-hidden="true"
-            />
-            <p className="mt-4 text-sm font-medium text-ink">
-              Redirecting you to secure checkout…
-            </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              You&apos;ll be taken to Stripe to complete payment.
-            </p>
-          </div>
-        ) : (
-          <form
-            onSubmit={handleSubmit}
-            onKeyDown={handleFormKeyDown}
-            noValidate
-            className="mt-10"
+        <form
+          onSubmit={handleSubmit}
+          onKeyDown={handleFormKeyDown}
+          noValidate
+          className="mt-10"
+        >
+          {/* Honeypot — invisible and unreachable by any real user
+           * (sighted or assistive-tech), including keyboard tab order.
+           * Only a bot that blindly fills every field will ever set
+           * this, which the server treats as a silent no-op success. */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              left: "-9999px",
+              width: "1px",
+              height: "1px",
+              overflow: "hidden",
+            }}
           >
-            {/* Honeypot — invisible and unreachable by any real user
-             * (sighted or assistive-tech), including keyboard tab order.
-             * Only a bot that blindly fills every field will ever set
-             * this, which the server treats as a silent no-op success. */}
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                left: "-9999px",
-                width: "1px",
-                height: "1px",
-                overflow: "hidden",
-              }}
-            >
-              <label htmlFor="website">Leave this field blank</label>
-              <input
-                id="website"
-                name="website"
-                type="text"
-                tabIndex={-1}
-                autoComplete="off"
-                value={honeypot}
-                onChange={(e) => setHoneypot(e.target.value)}
-              />
-            </div>
+            <label htmlFor="website">Leave this field blank</label>
+            <input
+              id="website"
+              name="website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+            />
+          </div>
 
-            {currentStep === 1 && (
-              <StepAboutYou state={state} errors={errors} update={update} />
-            )}
-            {currentStep === 2 && (
-              <StepWebsite state={state} errors={errors} update={update} />
-            )}
-            {currentStep === 3 && <StepDetails state={state} update={update} />}
-            {currentStep === 4 && (
-              <StepReview state={state} errors={errors} update={update} goToStep={goToStep} />
+          {currentStep === 1 && (
+            <StepAboutYou state={state} errors={errors} update={update} />
+          )}
+          {currentStep === 2 && (
+            <StepWebsite state={state} errors={errors} update={update} />
+          )}
+          {currentStep === 3 && <StepDetails state={state} update={update} />}
+          {currentStep === 4 && (
+            <StepPlan state={state} errors={errors} update={update} />
+          )}
+          {currentStep === 5 && (
+            <StepReview state={state} errors={errors} update={update} goToStep={goToStep} />
+          )}
+
+          <div className="mt-10 flex items-center justify-between gap-4 border-t border-border pt-6">
+            {currentStep > 1 ? (
+              <Button type="button" variant="ghost" onClick={goBack}>
+                Back
+              </Button>
+            ) : (
+              <span aria-hidden="true" />
             )}
 
-            <div className="mt-10 flex items-center justify-between gap-4 border-t border-border pt-6">
-              {currentStep > 1 ? (
-                <Button type="button" variant="ghost" onClick={goBack}>
-                  Back
-                </Button>
-              ) : (
-                <span aria-hidden="true" />
-              )}
-
-              {currentStep < FORM_STEPS ? (
-                // `key` is deliberate: without it, React can patch this same
-                // Button in place when the branch flips (type="button" →
-                // type="submit") rather than swapping it out, and doing
-                // that mid-click can make the browser treat the very click
-                // that advances to the last step as a native form
-                // submission. Distinct keys force a clean unmount/remount.
-                <Button key="continue" type="button" variant="primary" onClick={goNext}>
-                  Continue →
-                </Button>
-              ) : (
-                <Button
-                  key="submit"
-                  type="submit"
-                  variant="primary"
-                  disabled={status === "submitting"}
-                >
-                  {status === "submitting"
-                    ? "Please wait…"
-                    : payable
-                      ? "Continue to Payment →"
-                      : "Submit Project Request"}
-                </Button>
-              )}
-            </div>
-
-            {currentStep === FORM_STEPS && (
-              <p className="mt-4 text-center text-xs text-ink-muted">
-                {payable
-                  ? "You'll pay securely on Stripe's hosted checkout — SHENOVA never sees your card details."
-                  : "No payment is required. We'll review your request before anything is charged."}
-              </p>
-            )}
-
-            {status === "error" && (
-              <p
-                className="mt-4 text-center text-xs font-medium text-red-400"
-                role="alert"
+            {currentStep < FORM_STEPS ? (
+              // `key` is deliberate: without it, React can patch this same
+              // Button in place when the branch flips (type="button" →
+              // type="submit") rather than swapping it out, and doing
+              // that mid-click can make the browser treat the very click
+              // that advances to the last step as a native form
+              // submission. Distinct keys force a clean unmount/remount.
+              <Button key="continue" type="button" variant="primary" onClick={goNext}>
+                Continue →
+              </Button>
+            ) : (
+              <Button
+                key="submit"
+                type="submit"
+                variant="primary"
+                disabled={status === "submitting"}
               >
-                {payable
-                  ? "Something went wrong starting checkout. Please try again."
-                  : "Something went wrong submitting your request. Please try again."}
-              </p>
+                {status === "submitting" ? "Please wait…" : "Submit Project Inquiry"}
+              </Button>
             )}
-          </form>
-        )}
+          </div>
+
+          {currentStep === FORM_STEPS && (
+            <p className="mt-4 text-center text-xs text-ink-muted">
+              No payment is required. We&apos;ll review your project and contact
+              you before anything is charged.
+            </p>
+          )}
+
+          {status === "error" && (
+            <p
+              className="mt-4 text-center text-xs font-medium text-red-400"
+              role="alert"
+            >
+              Something went wrong submitting your project. Your answers are
+              still here — please try again.
+            </p>
+          )}
+        </form>
       </div>
     </div>
   );

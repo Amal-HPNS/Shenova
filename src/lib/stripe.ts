@@ -2,12 +2,24 @@
  * Server-only Stripe configuration. Never imported from a Client
  * Component — the secret key must never reach the browser bundle.
  *
+ * STATUS: DORMANT from the customer-facing site. SHENOVA now runs an
+ * inquiry-first sales process (see /api/inquiries and the final
+ * architecture report) — submitting /start never reaches this file.
+ * This module, /api/checkout, and /api/stripe/webhook are preserved
+ * working infrastructure for a future "approved project" payment
+ * stage, intentionally not deleted just because they're temporarily
+ * unused. Nothing on the public site currently calls
+ * getStripeClient()/buildLineItem(), so no live charge can be created
+ * through normal use of the site today.
+ *
  * Pricing authority: the server is the ONLY place a chargeable amount
- * is decided. These figures mirror the prices already published on
- * the SHENOVA pricing section (start-form.ts's PACKAGE_OPTIONS is the
- * display copy; this file is the one place that copy would need to
- * be kept in sync with if it ever changed) — a client request is
- * never trusted to say how much itself should cost.
+ * is decided. These figures are kept in sync with SHENOVA's published
+ * one-time prices in src/lib/pricing.ts (the single source of truth
+ * for all display pricing) — a client request is never trusted to say
+ * how much itself should cost. Max has no entry here: nothing pays
+ * through Stripe yet, and when this stage is reactivated, Max's
+ * pricing (including its monthly sale) should be read from
+ * src/lib/pricing.ts rather than duplicated into a new entry here.
  *
  * Price IDs are optional: if STRIPE_PRICE_STARTER / STRIPE_PRICE_BUSINESS
  * are set, Checkout uses those pre-created Stripe Dashboard Price
@@ -20,8 +32,19 @@
  */
 import Stripe from "stripe";
 import type { PackageInterest } from "@/lib/start-form";
+import { PRICING_CONFIG } from "@/lib/pricing";
 
 export type PayablePackage = Extract<PackageInterest, "starter" | "business">;
+
+/** Not used by the current inquiry-first customer flow — see this
+ * file's header. Preserved for the future payment stage, where a
+ * package only becomes "payable" once SHENOVA and the customer have
+ * agreed to move forward outside this form. */
+export function isPayablePackage(
+  pkg: PackageInterest | ""
+): pkg is PayablePackage {
+  return pkg === "starter" || pkg === "business";
+}
 
 interface PackagePrice {
   /** Amount in cents — Stripe's native unit, avoids float rounding. */
@@ -33,12 +56,12 @@ interface PackagePrice {
 
 export const PACKAGE_PRICES: Record<PayablePackage, PackagePrice> = {
   starter: {
-    amountCents: 15000,
+    amountCents: PRICING_CONFIG.starter.oneTime * 100,
     label: "Starter",
     priceIdEnvVar: "STRIPE_PRICE_STARTER",
   },
   business: {
-    amountCents: 29900,
+    amountCents: PRICING_CONFIG.business.oneTime * 100,
     label: "Business",
     priceIdEnvVar: "STRIPE_PRICE_BUSINESS",
   },

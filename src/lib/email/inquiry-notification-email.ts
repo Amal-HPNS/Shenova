@@ -1,8 +1,11 @@
 /**
- * Builds the internal notification email for a validated project
- * request. Pure/synchronous and has no dependency on Resend or any
- * network call, so it's easy to unit-test or inspect independently of
- * whether email actually sends.
+ * Builds the internal SHENOVA notification email for a newly-saved
+ * project inquiry. Pure/synchronous, no dependency on Resend or any
+ * network call — easy to unit-test or inspect independently of
+ * whether email actually sends. Fires AFTER the inquiry has already
+ * been saved to the database (see /api/inquiries) — this email is a
+ * notification about a row that already exists, never the thing that
+ * makes the inquiry "count."
  */
 import {
   ASSET_OPTIONS,
@@ -12,40 +15,13 @@ import {
   FEATURE_OPTIONS,
   LAUNCH_TIMEFRAME_OPTIONS,
   PACKAGE_OPTIONS,
+  PAYMENT_PREFERENCE_OPTIONS,
   WEBSITE_NEED_OPTIONS,
   labelFor,
 } from "@/lib/start-form";
-import type { ProjectRequestData } from "@/lib/project-request-validation";
-
-/** Escapes the five HTML-significant characters so nothing a customer
- * types — including deliberately malicious markup — can render as an
- * element, attribute, or break out of its containing tag in the
- * notification email. Applied to every piece of user-supplied text
- * before it's interpolated into the HTML body. */
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-/** Strips characters that could inject extra headers/lines into a
- * Subject or Reply-To value (CR/LF). Email body text (projectDescription)
- * intentionally does NOT go through this — its line breaks are wanted
- * content, not a header-injection risk once it's inside the HTML body. */
-export function stripHeaderInjection(value: string): string {
-  return value.replace(/[\r\n]+/g, " ").trim();
-}
-
-export function htmlEscapeLines(value: string): string {
-  // Preserve intentional line breaks in a textarea-sourced field by
-  // escaping first, then converting newlines to <br> — never the other
-  // order, or an injected "<br>" in the raw input would render as a
-  // real line break instead of literal text.
-  return escapeHtml(value).replace(/\n/g, "<br />");
-}
+import type { InquiryData } from "@/lib/inquiry-validation";
+import type { PriceSnapshot } from "@/lib/pricing";
+import { escapeHtml, htmlEscapeLines, stripHeaderInjection } from "./html";
 
 function row(label: string, value: string): string {
   return `<tr><td style="padding:4px 12px 4px 0;color:#6b7280;font-size:13px;white-space:nowrap;vertical-align:top;">${escapeHtml(
@@ -75,26 +51,36 @@ function listLabels<T extends string>(
     .join(", ");
 }
 
+function formatPriceContext(snapshot: PriceSnapshot | null): string {
+  if (!snapshot) return "—";
+  const parts = [`One-time: $${snapshot.oneTime}`];
+  if (snapshot.monthlySale != null) {
+    parts.push(
+      `Monthly: $${snapshot.monthlySale}/mo (sale — regularly $${snapshot.monthlyRegular}/mo)`
+    );
+  } else {
+    parts.push(`Monthly: $${snapshot.monthlyRegular}/mo`);
+  }
+  return parts.join(" · ");
+}
+
 export interface NotificationEmail {
   subject: string;
   html: string;
   text: string;
 }
 
-export function buildNotificationEmail(
-  data: ProjectRequestData,
+export function buildInquiryNotificationEmail(
+  data: InquiryData,
   submittedAt: Date,
   referenceId: string,
-  /** Short, honest one-line payment-status note for the internal
-   * reader — e.g. "No payment collected — Custom/scoped package" or
-   * "Payment pending — customer redirected to Stripe Checkout".
-   * Never claims a payment succeeded; this email always fires before
-   * (or entirely independent of) any Stripe webhook confirmation. */
-  paymentNote: string
+  priceSnapshot: PriceSnapshot | null
 ): NotificationEmail {
   const contactLabel = labelFor(CONTACT_METHOD_OPTIONS, data.preferredContact) ?? data.preferredContact;
   const websiteNeedLabel = labelFor(WEBSITE_NEED_OPTIONS, data.websiteNeed) ?? data.websiteNeed;
   const packageLabel = labelFor(PACKAGE_OPTIONS, data.packageInterest) ?? data.packageInterest;
+  const paymentPreferenceLabel =
+    labelFor(PAYMENT_PREFERENCE_OPTIONS, data.paymentPreference) ?? data.paymentPreference;
   const brandingLabel = data.brandingStatus
     ? labelFor(BRANDING_STATUS_OPTIONS, data.brandingStatus) ?? data.brandingStatus
     : "—";
@@ -107,11 +93,10 @@ export function buildNotificationEmail(
   const featuresLabel = listLabels(data.features, FEATURE_OPTIONS);
   const assetsLabel = listLabels(data.assets, ASSET_OPTIONS);
   const submittedLabel = submittedAt.toISOString();
+  const priceContext = formatPriceContext(priceSnapshot);
 
-  // Subject is derived from user-supplied businessName — strip any
-  // CR/LF so it can't inject extra mail headers.
-  const safeBusinessName = stripHeaderInjection(data.businessName) || "New request";
-  const subject = `New Project Request — ${safeBusinessName} (${referenceId})`;
+  const safeBusinessName = stripHeaderInjection(data.businessName) || "New inquiry";
+  const subject = `New Project Inquiry — ${safeBusinessName} (${referenceId})`;
 
   const html = `<!doctype html>
 <html>
@@ -119,8 +104,15 @@ export function buildNotificationEmail(
     <table role="presentation" style="width:100%;max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
       <tr>
         <td style="padding:20px 24px;background:#081426;">
-          <p style="margin:0;color:#ffffff;font-size:15px;font-weight:700;">SHENOVA — New Project Request</p>
+          <p style="margin:0;color:#ffffff;font-size:15px;font-weight:700;">SHENOVA — New Project Inquiry</p>
           <p style="margin:4px 0 0;color:#a8b3c7;font-size:12px;font-family:monospace;">${escapeHtml(referenceId)}</p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:14px 24px 0;">
+          <p style="margin:0;padding:10px 14px;border-radius:8px;background:#eef2ff;color:#3157f6;font-size:12px;font-weight:600;">
+            No payment has been taken. This is an inquiry only — review and follow up personally.
+          </p>
         </td>
       </tr>
       ${section(
@@ -137,8 +129,10 @@ export function buildNotificationEmail(
           row("Service area", data.serviceArea ? escapeHtml(data.serviceArea) : "—")
       )}
       ${section(
-        "Package Interest",
-        row("Package", escapeHtml(packageLabel)) + row("Payment", escapeHtml(paymentNote))
+        "Plan & Payment Preference",
+        row("Package interest", escapeHtml(packageLabel)) +
+          row("Payment preference", escapeHtml(paymentPreferenceLabel)) +
+          row("Listed pricing shown", escapeHtml(priceContext))
       )}
       ${section(
         "Website Needs",
@@ -147,6 +141,7 @@ export function buildNotificationEmail(
             "Current website",
             data.currentWebsiteUrl ? escapeHtml(data.currentWebsiteUrl) : "—"
           ) +
+          row("Pages requested", data.requestedPages ? escapeHtml(data.requestedPages) : "—") +
           row("Functionality", featuresLabel) +
           row(
             "Other functionality detail",
@@ -154,11 +149,15 @@ export function buildNotificationEmail(
           )
       )}
       ${section(
-        "Project Description",
+        "Project Description & Goals",
         row(
           "Description",
           data.projectDescription ? htmlEscapeLines(data.projectDescription) : "—"
-        )
+        ) +
+          row(
+            "Goals for the website",
+            data.websiteGoals ? htmlEscapeLines(data.websiteGoals) : "—"
+          )
       )}
       ${section("Assets Already Available", row("Assets", assetsLabel))}
       ${section(
@@ -171,6 +170,10 @@ export function buildNotificationEmail(
           row("Launch timeframe", escapeHtml(launchLabel))
       )}
       ${section("Website Care", row("Interested?", escapeHtml(careLabel)))}
+      ${section(
+        "Anything Else",
+        row("Notes", data.additionalNotes ? htmlEscapeLines(data.additionalNotes) : "—")
+      )}
       ${section("Submitted", row("Received at", escapeHtml(submittedLabel)))}
       <tr>
         <td style="padding:16px 24px 24px;">
@@ -184,8 +187,9 @@ export function buildNotificationEmail(
 </html>`;
 
   const text = [
-    "SHENOVA — New Project Request",
+    "SHENOVA — New Project Inquiry",
     `Reference: ${referenceId}`,
+    "No payment has been taken. This is an inquiry only — review and follow up personally.",
     "",
     "Customer",
     `  Name: ${data.fullName}`,
@@ -198,18 +202,21 @@ export function buildNotificationEmail(
     `  Business type: ${data.businessType}`,
     `  Service area: ${data.serviceArea || "—"}`,
     "",
-    "Package Interest",
-    `  Package: ${packageLabel}`,
-    `  Payment: ${paymentNote}`,
+    "Plan & Payment Preference",
+    `  Package interest: ${packageLabel}`,
+    `  Payment preference: ${paymentPreferenceLabel}`,
+    `  Listed pricing shown: ${priceContext}`,
     "",
     "Website Needs",
     `  What they need: ${websiteNeedLabel}`,
     `  Current website: ${data.currentWebsiteUrl || "—"}`,
+    `  Pages requested: ${data.requestedPages || "—"}`,
     `  Functionality: ${data.features.length ? data.features.map((f) => labelFor(FEATURE_OPTIONS, f) ?? f).join(", ") : "—"}`,
     `  Other functionality detail: ${data.otherFeatureDetail || "—"}`,
     "",
-    "Project Description",
-    `  ${data.projectDescription || "—"}`,
+    "Project Description & Goals",
+    `  Description: ${data.projectDescription || "—"}`,
+    `  Goals: ${data.websiteGoals || "—"}`,
     "",
     "Assets Already Available",
     `  ${data.assets.length ? data.assets.map((a) => labelFor(ASSET_OPTIONS, a) ?? a).join(", ") : "—"}`,
@@ -221,6 +228,9 @@ export function buildNotificationEmail(
     "",
     "Website Care",
     `  Interested?: ${careLabel}`,
+    "",
+    "Anything Else",
+    `  ${data.additionalNotes || "—"}`,
     "",
     "Submitted",
     `  Received at: ${submittedLabel}`,

@@ -50,7 +50,7 @@ export function Nav() {
 
         <div className="hidden md:block">
           <Button href="/start" variant="primary" className="px-5 py-2.5">
-            Get My Website
+            Start Your Project
           </Button>
         </div>
 
@@ -86,7 +86,7 @@ export function Nav() {
               variant="primary"
               className="mt-2 w-full"
             >
-              Get My Website
+              Start Your Project
             </Button>
           </nav>
         </div>
