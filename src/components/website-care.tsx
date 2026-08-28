@@ -69,18 +69,19 @@ export function WebsiteCare() {
               </p>
               <p className="mt-4 flex items-baseline gap-1.5">
                 <span className="text-6xl font-extrabold tracking-tight text-ink sm:text-7xl">
-                  $30
+                  $15
                 </span>
                 <span className="text-lg font-medium text-ink-muted">
                   /month
                 </span>
               </p>
               <p className="mt-3 max-w-xs text-sm leading-relaxed text-ink-muted">
-                Optional. Starts once your site is live, and billed
-                separately from your one-time website price.
+                Optional. Starts once your site is live — separate from your
+                one-time website price and separate from the Monthly Website
+                Plan.
               </p>
 
-              <Button href="/start?care=1" variant="primary" className="mt-8 self-start">
+              <Button href="/start" variant="primary" className="mt-8 self-start">
                 Add Website Care
               </Button>
             </div>

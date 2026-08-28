@@ -37,7 +37,7 @@ const faqs = [
   {
     question: "What does Website Care include?",
     answer:
-      "Website Care is an optional $30/month add-on after launch. It covers unlimited normal updates — text, images, pricing, hours, services, promotions, and similar changes. Redesigns and major new functionality are quoted separately.",
+      "Website Care is an optional $15/month add-on after launch — separate from the Monthly Website Plan. It covers unlimited normal updates — text, images, pricing, hours, services, promotions, and similar changes. Redesigns and major new functionality are quoted separately.",
   },
   {
     question: "Can you build online stores or accept payments?",
@@ -58,6 +58,11 @@ const faqs = [
     question: "Do I have to pay anything to get started?",
     answer:
       "No. Telling us about your project is completely free and doesn't obligate you to anything. Payment is only arranged after we've talked through your project and you decide to move forward.",
+  },
+  {
+    question: "What's the difference between one-time and the Monthly Website Plan?",
+    answer:
+      "The one-time price is a single payment for your website. The Monthly Website Plan is a low monthly price to keep your website active going forward — it's a separate way to get a SHENOVA website, not a payment plan toward the one-time price, and there's currently no minimum commitment. If a Monthly Website Plan is ever canceled or a payment is missed, the website may be taken offline — the exact terms will be spelled out in SHENOVA's Terms before you're on a monthly plan.",
   },
 ];
 

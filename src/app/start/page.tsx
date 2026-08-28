@@ -14,13 +14,12 @@ interface StartPageProps {
   // boundary around the latter for static builds, and this avoids
   // that entirely while still letting query params (from Pricing's
   // "Starter — $199 one-time" etc.) pre-select a package and payment
-  // preference on the form below. Both remain fully changeable in
-  // Step 4 — a query param only ever pre-fills a fresh form, never an
+  // preference on the form below. Both remain fully changeable — a
+  // query param only ever pre-fills a fresh form, never an
   // in-progress draft (see applyInitialSelections).
   searchParams: Promise<{
     package?: string | string[];
     paymentPreference?: string | string[];
-    care?: string | string[];
   }>;
 }
 
@@ -30,7 +29,6 @@ export default async function StartPage({ searchParams }: StartPageProps) {
   const initialPaymentPreference = Array.isArray(params.paymentPreference)
     ? params.paymentPreference[0]
     : params.paymentPreference;
-  const initialCare = Array.isArray(params.care) ? params.care[0] : params.care;
 
   return (
     <main className="min-h-screen">
@@ -45,7 +43,6 @@ export default async function StartPage({ searchParams }: StartPageProps) {
         <ProjectRequestForm
           initialPackage={initialPackage}
           initialPaymentPreference={initialPaymentPreference}
-          initialCare={initialCare}
         />
       </div>
     </main>

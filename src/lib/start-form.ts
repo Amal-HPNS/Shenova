@@ -1,29 +1,38 @@
 /**
  * Shared types, option lists, and validation for the /start Project
- * INQUIRY form. Kept separate from the components so the step files
- * and the orchestrator can both import the same source of truth.
+ * INQUIRY form. Kept separate from the components so the form and the
+ * server-side validator (inquiry-validation.ts) can both import the
+ * same source of truth.
  *
  * SHENOVA runs an inquiry-first sales process (see the architecture
- * report): submitting this form never charges anyone. It records a
- * detailed project inquiry, SHENOVA reviews it and reaches out
- * personally, and only after both sides agree does any payment
- * conversation happen — entirely outside this form, later.
+ * report): submitting this form never charges anyone. It captures the
+ * lead — a short, fast inquiry — SHENOVA reviews it and reaches out
+ * personally, and everything more detailed (exact pages, features,
+ * assets on hand, goals, timeline) is gathered in that follow-up
+ * conversation, not upfront. This is a deliberate rebuild of what was
+ * previously a 5-step, much more detailed form — see the report on
+ * why: a long visible multi-step process was costing leads before
+ * SHENOVA ever got the chance to talk to them.
  *
- * Step shape (5 steps, all of them real form/review screens — there is
- * no payment step and nothing here ever calls Stripe):
- *   1. Your Business              — who they are, what business, where
- *   2. Your Website                — what they need, features, pages
- *   3. Project Details             — description, goals, assets, timeline
- *   4. Plan & Payment Preference   — package interest + how they'd
- *                                    prefer to pay (interest only —
- *                                    see isPayablePackage's removal
- *                                    note below)
- *   5. Review & Submit             — read-only summary + consent,
- *                                    explicit "no payment today" copy
+ * ONE screen, ~9 fields:
+ *   Name, Business name, Phone, Email, Business type,
+ *   Current website? (Yes/No, URL only if Yes),
+ *   Package interest, Payment preference, an optional short message.
+ *
+ * The database and its server-side validator still accept every one
+ * of the OLDER, more detailed fields (requestedPages, features,
+ * assets, brandingStatus, designNotes, launchTimeframe, careInterest,
+ * websiteGoals, serviceArea, projectDescription) — they're simply not
+ * collected by this shorter public form anymore. Nothing was removed
+ * from the schema or the API contract; a future internal/detailed
+ * form (or SHENOVA's own follow-up tooling) can still populate them
+ * against the exact same /api/inquiries endpoint. See
+ * inquiry-validation.ts's comment for how that split works.
  */
 
-export type ContactMethod = "email" | "text" | "phone";
+export type ContactMethod = "email" | "text" | "phone" | "either";
 export type WebsiteNeed = "new" | "redesign";
+export type HasExistingWebsite = "yes" | "no";
 export type PackageInterest = "starter" | "business" | "max" | "unsure";
 export type PaymentPreference = "one_time" | "monthly" | "unsure";
 export type Feature =
@@ -50,90 +59,102 @@ export type BrandingStatus = "existing" | "refresh" | "new";
 export type LaunchTimeframe = "asap" | "few-weeks" | "flexible" | "specific";
 
 export interface StartFormState {
-  // Step 1 — Your Business
   fullName: string;
-  email: string;
-  phone: string;
-  preferredContact: ContactMethod | "";
   businessName: string;
+  phone: string;
+  email: string;
   businessType: string;
-  serviceArea: string;
 
-  // Step 2 — Your Website
-  websiteNeed: WebsiteNeed | "";
-  currentWebsiteUrl: string;
-  requestedPages: string;
-  features: Feature[];
-  otherFeatureDetail: string;
+  hasExistingWebsite: HasExistingWebsite | "";
+  /** Only meaningful (and only shown) when hasExistingWebsite === "yes". */
+  existingWebsiteUrl: string;
 
-  // Step 3 — Project Details
-  projectDescription: string;
-  websiteGoals: string;
-  assets: Asset[];
-  brandingStatus: BrandingStatus | "";
-  designNotes: string;
-  launchTimeframe: LaunchTimeframe | "";
-  careInterest: CareInterest | "";
-  additionalNotes: string;
-
-  // Step 4 — Plan & Payment Preference (interest only — see
-  // isPayablePackage's removal note in this file's history; nothing
-  // here charges anyone or creates a Stripe subscription)
   packageInterest: PackageInterest | "";
   paymentPreference: PaymentPreference | "";
 
-  // Step 5 — Review & Submit
-  agreedToTerms: boolean;
+  /** "Anything you'd like us to know?" — optional, short. Maps to the
+   * database's additional_notes column. */
+  message: string;
 }
 
 export const EMPTY_FORM_STATE: StartFormState = {
   fullName: "",
-  email: "",
-  phone: "",
-  preferredContact: "",
   businessName: "",
+  phone: "",
+  email: "",
   businessType: "",
-  serviceArea: "",
-
-  websiteNeed: "",
-  currentWebsiteUrl: "",
-  requestedPages: "",
-  features: [],
-  otherFeatureDetail: "",
-
-  projectDescription: "",
-  websiteGoals: "",
-  assets: [],
-  brandingStatus: "",
-  designNotes: "",
-  launchTimeframe: "",
-  careInterest: "",
-  additionalNotes: "",
-
+  hasExistingWebsite: "",
+  existingWebsiteUrl: "",
   packageInterest: "",
   paymentPreference: "",
-
-  agreedToTerms: false,
+  message: "",
 };
 
-// Bumped from v2 — the form's shape changed (new inquiry-first fields,
-// no payment step), so a v2 draft sitting in an old tab's
-// sessionStorage is deliberately never restored into the new shape.
-export const STORAGE_KEY = "shenova.start.inquiry.v3";
+// Bumped from v3 — the form's shape changed again (short inquiry, no
+// steps), so an old draft sitting in a tab's sessionStorage is
+// deliberately never restored into the new shape.
+export const STORAGE_KEY = "shenova.start.inquiry.v4";
 
-export const STEPS = [
-  { number: 1, label: "Your Business" },
-  { number: 2, label: "Your Website" },
-  { number: 3, label: "Project Details" },
-  { number: 4, label: "Plan & Payment" },
-  { number: 5, label: "Review & Submit" },
-] as const;
-
-export const CONTACT_METHOD_OPTIONS: { value: ContactMethod; label: string }[] = [
-  { value: "email", label: "Email" },
-  { value: "text", label: "Text" },
-  { value: "phone", label: "Phone" },
+export const PACKAGE_OPTIONS: {
+  value: PackageInterest;
+  label: string;
+  description: string;
+}[] = [
+  { value: "starter", label: "Starter", description: "Up to 3 pages" },
+  { value: "business", label: "Business", description: "Up to 7 pages" },
+  {
+    value: "max",
+    label: "Max",
+    description:
+      "The most complete package — larger sites, e-commerce, advanced integrations",
+  },
+  {
+    value: "unsure",
+    label: "Not Sure",
+    description: "We'll help you find the right fit.",
+  },
 ];
+
+/** Copy deliberately avoids anything that reads as financing or an
+ * installment plan — the Monthly Website Plan is a subscription for
+ * continued use, not a way to pay off the site over time. See the
+ * report's business-model section for the full explanation. */
+export const PAYMENT_PREFERENCE_OPTIONS: {
+  value: PaymentPreference;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "one_time",
+    label: "One-Time",
+    description: "Pay once for your website.",
+  },
+  {
+    value: "monthly",
+    label: "Monthly Website Plan",
+    description: "A low monthly price to keep your website active.",
+  },
+  {
+    value: "unsure",
+    label: "Not Sure",
+    description: "We'll help you decide when we talk.",
+  },
+];
+
+export const HAS_EXISTING_WEBSITE_OPTIONS: {
+  value: HasExistingWebsite;
+  label: string;
+}[] = [
+  { value: "no", label: "No" },
+  { value: "yes", label: "Yes" },
+];
+
+// --- The following option lists and types are no longer rendered by
+// this short public form, but stay exported: inquiry-validation.ts
+// still accepts (never requires) these fields so the database and API
+// remain capable of the more detailed intake a future internal tool
+// could send to the same endpoint — see this file's header comment
+// and the report's "backend/database preservation" section. -----------
 
 export const WEBSITE_NEED_OPTIONS: {
   value: WebsiteNeed;
@@ -152,45 +173,11 @@ export const WEBSITE_NEED_OPTIONS: {
   },
 ];
 
-/** Display names only — no prices baked in, since the price a
- * customer sees now depends on payment preference too (one-time vs.
- * monthly) and lives in src/lib/pricing.ts. Use PRICING_CONFIG (and
- * the Step 4 UI) wherever an actual dollar figure needs to be shown. */
-export const PACKAGE_OPTIONS: {
-  value: PackageInterest;
-  label: string;
-  description: string;
-}[] = [
-  { value: "starter", label: "Starter", description: "Up to 3 pages" },
-  { value: "business", label: "Business", description: "Up to 7 pages" },
-  { value: "max", label: "Max", description: "The most complete package — larger sites, e-commerce, advanced integrations" },
-  {
-    value: "unsure",
-    label: "I'm not sure — help me choose",
-    description: "We'll help you find the right fit. Nothing is charged today either way.",
-  },
-];
-
-export const PAYMENT_PREFERENCE_OPTIONS: {
-  value: PaymentPreference;
-  label: string;
-  description: string;
-}[] = [
-  {
-    value: "one_time",
-    label: "One-time payment",
-    description: "Pay once for the build.",
-  },
-  {
-    value: "monthly",
-    label: "Monthly payment",
-    description: "Spread the cost out over time.",
-  },
-  {
-    value: "unsure",
-    label: "Not sure yet",
-    description: "We can go over the options when we talk.",
-  },
+export const CONTACT_METHOD_OPTIONS: { value: ContactMethod; label: string }[] = [
+  { value: "email", label: "Email" },
+  { value: "text", label: "Text" },
+  { value: "phone", label: "Phone" },
+  { value: "either", label: "Phone or email" },
 ];
 
 export const FEATURE_OPTIONS: { value: Feature; label: string }[] = [
@@ -216,10 +203,7 @@ export const ASSET_OPTIONS: { value: Asset; label: string }[] = [
   { value: "none", label: "None yet" },
 ];
 
-export const CARE_INTEREST_OPTIONS: {
-  value: CareInterest;
-  label: string;
-}[] = [
+export const CARE_INTEREST_OPTIONS: { value: CareInterest; label: string }[] = [
   { value: "yes", label: "Yes, I'm interested" },
   { value: "maybe", label: "Maybe — tell me more" },
   { value: "no", label: "Not right now" },
@@ -240,22 +224,17 @@ export const BRANDING_STATUS_OPTIONS: {
     label: "I have some branding, open to suggestions",
     description: "A starting point, not locked in.",
   },
-  {
-    value: "new",
-    label: "Starting fresh",
-    description: "No existing branding yet.",
-  },
+  { value: "new", label: "Starting fresh", description: "No existing branding yet." },
 ];
 
-export const LAUNCH_TIMEFRAME_OPTIONS: {
-  value: LaunchTimeframe;
-  label: string;
-}[] = [
+export const LAUNCH_TIMEFRAME_OPTIONS: { value: LaunchTimeframe; label: string }[] = [
   { value: "asap", label: "As soon as possible" },
   { value: "few-weeks", label: "In the next few weeks" },
   { value: "flexible", label: "No rush — flexible" },
   { value: "specific", label: "I have a specific date in mind" },
 ];
+
+// --- Shared validation helpers ----------------------------------------
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -271,9 +250,8 @@ export function isValidPhone(value: string): boolean {
 /**
  * Loose URL format check shared by the client and the server so
  * "valid" means exactly the same thing in both places. Accepts a bare
- * domain like "yourbusiness.com" (no scheme) by retrying with an
- * `https://` prefix, since that's the shape most customers will
- * actually type into this field.
+ * domain (no scheme) by retrying with an `https://` prefix, since
+ * that's the shape most customers will actually type into this field.
  */
 export function isValidUrl(value: string): boolean {
   const trimmed = value.trim();
@@ -294,94 +272,44 @@ export function isValidUrl(value: string): boolean {
 export type FieldErrors = Partial<Record<keyof StartFormState, string>>;
 
 /**
- * Step 1 validation. Only the fields explicitly marked "Required" in the
- * brief are enforced; Phone becomes required only when the customer picks
- * Text or Phone as their preferred contact method.
+ * Single validation pass for the whole (short) form — there's only
+ * one screen now, so there's no per-step validator to split this
+ * across anymore.
  */
-export function validateStep1(state: StartFormState): FieldErrors {
+export function validateInquiryForm(state: StartFormState): FieldErrors {
   const errors: FieldErrors = {};
 
-  if (!state.fullName.trim()) errors.fullName = "Enter your full name.";
-
-  if (!state.email.trim()) errors.email = "Enter your email address.";
-  else if (!isValidEmail(state.email))
-    errors.email = "Enter a valid email address.";
-
-  if (!state.preferredContact)
-    errors.preferredContact = "Choose how we should reach you.";
-
-  if (
-    (state.preferredContact === "text" || state.preferredContact === "phone") &&
-    !state.phone.trim()
-  ) {
-    errors.phone = "Enter a phone number so we can reach you this way.";
-  } else if (state.phone.trim() && !isValidPhone(state.phone)) {
-    errors.phone = "Enter a valid phone number.";
-  }
+  if (!state.fullName.trim()) errors.fullName = "Enter your name.";
 
   if (!state.businessName.trim())
     errors.businessName = "Enter your business name.";
 
+  if (!state.phone.trim()) errors.phone = "Enter a phone number.";
+  else if (!isValidPhone(state.phone)) errors.phone = "Enter a valid phone number.";
+
+  if (!state.email.trim()) errors.email = "Enter your email address.";
+  else if (!isValidEmail(state.email)) errors.email = "Enter a valid email address.";
+
   if (!state.businessType.trim())
     errors.businessType = "Tell us what kind of business it is.";
 
-  return errors;
-}
+  if (!state.hasExistingWebsite)
+    errors.hasExistingWebsite = "Choose an option.";
 
-/** Step 2 validation — what they need for the website itself. Package
- * choice now lives in Step 4, not here. */
-export function validateStep2(state: StartFormState): FieldErrors {
-  const errors: FieldErrors = {};
-
-  if (!state.websiteNeed)
-    errors.websiteNeed = "Choose an option so we know where to start.";
-
-  // Only a redesign has an existing site to point us to — a brand-new
-  // website customer has nothing to enter here, so the field stays
-  // untouched (and unrequired) unless "Redesign" is selected.
-  if (state.websiteNeed === "redesign") {
-    if (!state.currentWebsiteUrl.trim()) {
-      errors.currentWebsiteUrl = "Enter your current website URL.";
-    } else if (!isValidUrl(state.currentWebsiteUrl)) {
-      errors.currentWebsiteUrl = "Enter a valid website URL.";
+  if (state.hasExistingWebsite === "yes") {
+    if (!state.existingWebsiteUrl.trim()) {
+      errors.existingWebsiteUrl = "Enter your website URL.";
+    } else if (!isValidUrl(state.existingWebsiteUrl)) {
+      errors.existingWebsiteUrl = "Enter a valid website URL.";
     }
   }
 
-  return errors;
-}
-
-/**
- * Step 3 is intentionally low-friction: nothing here is marked
- * "Required" in the brief, so there's nothing to block submission on.
- * Kept as a function (rather than an empty object) so validation stays
- * consistent and easy to extend later.
- */
-export function validateStep3(): FieldErrors {
-  return {};
-}
-
-/** Step 4 — Plan & Payment Preference. Both are required: SHENOVA
- * needs to know at minimum "which package are you interested in" (an
- * explicit "not sure" is a fully valid, encouraged answer) and "how
- * would you prefer to pay" (an explicit "not sure yet" is likewise
- * valid) before the inquiry is complete enough to review. */
-export function validateStep4(state: StartFormState): FieldErrors {
-  const errors: FieldErrors = {};
   if (!state.packageInterest)
     errors.packageInterest = "Choose an option — \"not sure\" is fine.";
+
   if (!state.paymentPreference)
     errors.paymentPreference = "Choose an option — \"not sure yet\" is fine.";
-  return errors;
-}
 
-/** Step 5 (Review & Submit) has exactly one requirement: the consent
- * checkbox, which itself makes explicit that no payment is being
- * taken today. */
-export function validateStep5(state: StartFormState): FieldErrors {
-  const errors: FieldErrors = {};
-  if (!state.agreedToTerms) {
-    errors.agreedToTerms = "Please confirm before continuing.";
-  }
   return errors;
 }
 
@@ -390,7 +318,7 @@ export function hasErrors(errors: FieldErrors): boolean {
 }
 
 /** Look up a human-readable label for a stored option value — used to
- * render the review summary from raw form state. */
+ * render the confirmation screen and the notification emails. */
 export function labelFor(
   options: { value: string; label: string }[],
   value: string

@@ -6,22 +6,25 @@ interface SuccessPanelProps {
   referenceId: string;
   businessName: string;
   packageLabel: string;
-  contactMethodLabel: string;
 }
 
 /**
  * Only ever rendered after the /api/inquiries submission actually
  * succeeds — see project-request-form.tsx. Never shown just because
- * the customer reached the last step. This is the ONLY confirmation
- * surface now — there is no separate paid-checkout success page in
- * this flow (that page, /start/success, still exists for the
- * currently-dormant Stripe path — see the final report).
+ * the customer reached the end of the form. This is the ONLY
+ * confirmation surface now — there is no separate paid-checkout
+ * success page in this flow (that page, /start/success, still exists
+ * for the currently-dormant Stripe path — see the report).
+ *
+ * Deliberately simple: reference ID, what happens next, and an
+ * explicit "no payment taken" line — no additional forms or follow-up
+ * questions immediately after submitting. Detailed project discovery
+ * happens in SHENOVA's personal follow-up, not here.
  */
 export function SuccessPanel({
   referenceId,
   businessName,
   packageLabel,
-  contactMethodLabel,
 }: SuccessPanelProps) {
   return (
     <div className="text-center">
@@ -54,8 +57,8 @@ export function SuccessPanel({
 
       <p className="mx-auto mt-4 max-w-md text-pretty leading-relaxed text-ink-muted">
         No payment has been taken. We&apos;ll review your project and contact
-        you personally — by {contactMethodLabel.toLowerCase()} — to discuss
-        the details, timeline, pricing, and next steps.
+        you personally — by phone or email — to discuss the details,
+        timeline, pricing, and next steps.
       </p>
 
       <dl className="mx-auto mt-6 inline-flex flex-col gap-1.5 rounded-xl border border-border bg-surface px-5 py-4 text-left text-sm">
@@ -66,10 +69,6 @@ export function SuccessPanel({
         <div className="flex items-center justify-between gap-6">
           <dt className="text-ink-muted">Package interest</dt>
           <dd className="font-semibold text-ink">{packageLabel}</dd>
-        </div>
-        <div className="flex items-center justify-between gap-6">
-          <dt className="text-ink-muted">Preferred contact</dt>
-          <dd className="font-semibold text-ink">{contactMethodLabel}</dd>
         </div>
         <div className="flex items-center justify-between gap-6">
           <dt className="text-ink-muted">Reference</dt>

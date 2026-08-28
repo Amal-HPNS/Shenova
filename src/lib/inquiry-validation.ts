@@ -1,16 +1,26 @@
 /**
  * Server-side validation for POST /api/inquiries.
  *
- * The browser already validates with validateStep1..validateStep5 from
+ * The browser already validates with validateInquiryForm from
  * ./start-form, but that's UX only — nothing stops a request from
  * hitting the API directly with arbitrary JSON. Everything here treats
- * the request body as `unknown` and re-derives a trusted
- * InquiryData from scratch, reusing the same option lists and types
- * from start-form.ts so client and server can't silently drift apart.
+ * the request body as `unknown` and re-derives a trusted InquiryData
+ * from scratch.
  *
- * This replaces the old project-request-validation.ts (no-payment-only
- * path) now that every submission through /start is an inquiry — there
- * is no separate payable-package/Stripe branch to gate here anymore.
+ * REQUIRED (the current short public form collects exactly these):
+ * fullName, email, phone, businessName, businessType,
+ * hasExistingWebsite (+ existingWebsiteUrl when "yes"), packageInterest,
+ * paymentPreference, submissionToken.
+ *
+ * ACCEPTED BUT NOT REQUIRED (the older, more detailed field set —
+ * preserved so the database and this endpoint stay capable of a more
+ * detailed intake later, e.g. from an internal follow-up tool, without
+ * any schema or API change): preferredContact, serviceArea,
+ * requestedPages, features, otherFeatureDetail, projectDescription,
+ * websiteGoals, assets, brandingStatus, designNotes, launchTimeframe,
+ * careInterest. Every one of these defaults to an empty/neutral value
+ * when absent — see src/lib/db/schema.ts, which already defaults every
+ * one of these columns for exactly this reason.
  */
 import {
   ASSET_OPTIONS,
@@ -21,7 +31,6 @@ import {
   LAUNCH_TIMEFRAME_OPTIONS,
   PACKAGE_OPTIONS,
   PAYMENT_PREFERENCE_OPTIONS,
-  WEBSITE_NEED_OPTIONS,
   isValidEmail,
   isValidPhone,
   isValidUrl,
@@ -59,10 +68,11 @@ const MAX = {
 const MAX_ARRAY_ITEMS = 20;
 
 /** Tri-state used for "do you already have a logo/photos/content" —
- * derived server-side from the `assets` multi-select rather than three
- * separate form fields (see the final report for why), but modeled
- * here as its own type since it's what actually gets stored per
- * column on the inquiries table. */
+ * derived server-side from the `assets` multi-select (when present)
+ * rather than three separate form fields. The current short form
+ * doesn't collect assets at all, so this now normally resolves to
+ * "unsure" for everyone — a true, honest default, not a guess, since
+ * SHENOVA genuinely doesn't know yet and will ask personally. */
 export type TriState = "yes" | "no" | "unsure";
 
 export interface InquiryData {
@@ -113,10 +123,8 @@ function str(value: unknown, maxLen: number): string {
 }
 
 /** Keeps only array items that are strings AND appear in the allowed
- * option list, silently dropping anything else (unknown values,
- * wrong types, a non-array). This is deliberately a filter, not a
- * hard rejection — an old client sending one stale option value
- * shouldn't fail someone's entire submission. */
+ * option list, silently dropping anything else. Deliberately a
+ * filter, not a hard rejection. */
 function sanitizeOptionArray<T extends string>(
   value: unknown,
   allowed: readonly { value: T }[]
@@ -144,9 +152,7 @@ function isKnownOption<T extends string>(
  * The one bot signal this treats as a real, blocking verdict: an
  * invisible honeypot field that no sighted or assistive-tech user can
  * ever reach, so a non-empty value here is essentially proof of an
- * automated filler. Stateless (no shared store needed), so it applies
- * identically across any number of serverless instances, unlike the
- * IP rate limiter in route.ts.
+ * automated filler.
  */
 export function isLikelyBot(body: Record<string, unknown>): boolean {
   return typeof body.honeypot === "string" && body.honeypot.trim() !== "";
@@ -154,12 +160,9 @@ export function isLikelyBot(body: Record<string, unknown>): boolean {
 
 /**
  * The client-reported page-load timestamp is NOT trustworthy as a
- * security control — it's just a number the caller sends, so anyone
- * writing a real bot can set it to whatever makes their request look
- * legitimate. This function exists only to flag the naive case (a
- * script that POSTs directly without ever reading the field) for
- * server-side visibility. Deliberately never used to reject or
- * silently swallow a request.
+ * security control — this function exists only to flag the naive case
+ * for server-side visibility, never to reject or silently swallow a
+ * request.
  */
 export function isSuspiciouslyFast(body: Record<string, unknown>): boolean {
   const loadedAt = body.loadedAt;
@@ -169,10 +172,9 @@ export function isSuspiciouslyFast(body: Record<string, unknown>): boolean {
 }
 
 /** Derives the three has_logo/has_photos/has_content tri-state values
- * from the validated `assets` multi-select. "none" is an explicit "no"
- * signal for everything; an empty selection (nothing chosen either
- * way) is "unsure" rather than "no" — a customer who skipped the
- * question hasn't told us they lack these things. */
+ * from the (usually absent, from the current short form) `assets`
+ * multi-select. "none" is an explicit "no" signal for everything; an
+ * empty selection is "unsure" — SHENOVA hasn't been told either way. */
 export function deriveAssetTriStates(assets: Asset[]): {
   hasLogo: TriState;
   hasPhotos: TriState;
@@ -192,8 +194,7 @@ export function deriveAssetTriStates(assets: Asset[]): {
 /**
  * The trust boundary for POST /api/inquiries. Re-derives every field
  * from scratch from `unknown` input — never trusts client-computed
- * values — and applies exactly the rules the frontend's step
- * validators also apply, so "valid" means the same thing everywhere.
+ * values.
  */
 export function validateInquiry(body: unknown): ValidationResult {
   if (typeof body !== "object" || body === null) {
@@ -203,20 +204,25 @@ export function validateInquiry(body: unknown): ValidationResult {
 
   if (isLikelyBot(b)) return { kind: "bot" };
 
+  // --- Required (the current short form) ------------------------------
   const fullName = str(b.fullName, MAX.fullName);
   const email = str(b.email, MAX.email);
   const phone = str(b.phone, MAX.phone);
-  const preferredContactRaw = str(b.preferredContact, 20);
   const businessName = str(b.businessName, MAX.businessName);
   const businessType = str(b.businessType, MAX.businessType);
-  const serviceArea = str(b.serviceArea, MAX.serviceArea);
+  const hasExistingWebsiteRaw = str(b.hasExistingWebsite, 10);
+  const existingWebsiteUrl = str(b.existingWebsiteUrl, MAX.currentWebsiteUrl);
+  const packageInterestRaw = str(b.packageInterest, 20);
+  const paymentPreferenceRaw = str(b.paymentPreference, 20);
+  const message = str(b.message, MAX.additionalNotes);
+  const submissionToken = str(b.submissionToken, MAX.submissionToken);
 
-  const websiteNeedRaw = str(b.websiteNeed, 20);
-  const currentWebsiteUrl = str(b.currentWebsiteUrl, MAX.currentWebsiteUrl);
+  // --- Accepted but not required (older/future detailed intake) -------
+  const preferredContactRaw = str(b.preferredContact, 20);
+  const serviceArea = str(b.serviceArea, MAX.serviceArea);
   const requestedPages = str(b.requestedPages, MAX.requestedPages);
   const features = sanitizeOptionArray<Feature>(b.features, FEATURE_OPTIONS);
   const otherFeatureDetail = str(b.otherFeatureDetail, MAX.otherFeatureDetail);
-
   const projectDescription = str(b.projectDescription, MAX.projectDescription);
   const websiteGoals = str(b.websiteGoals, MAX.websiteGoals);
   const assets = sanitizeOptionArray<Asset>(b.assets, ASSET_OPTIONS);
@@ -224,33 +230,18 @@ export function validateInquiry(body: unknown): ValidationResult {
   const designNotes = str(b.designNotes, MAX.designNotes);
   const launchTimeframeRaw = str(b.launchTimeframe, 20);
   const careInterestRaw = str(b.careInterest, 20);
-  const additionalNotes = str(b.additionalNotes, MAX.additionalNotes);
-
-  const packageInterestRaw = str(b.packageInterest, 20);
-  const paymentPreferenceRaw = str(b.paymentPreference, 20);
-
-  const agreedToTerms = b.agreedToTerms === true;
-  const submissionToken = str(b.submissionToken, MAX.submissionToken);
+  const legacyAdditionalNotes = str(b.additionalNotes, MAX.additionalNotes);
 
   if (!fullName) return { kind: "invalid", message: "Full name is required." };
+
   if (!email || !isValidEmail(email)) {
     return { kind: "invalid", message: "A valid email address is required." };
   }
-  if (!isKnownOption(preferredContactRaw, CONTACT_METHOD_OPTIONS)) {
-    return { kind: "invalid", message: "Choose a valid contact method." };
-  }
-  const preferredContact = preferredContactRaw as ContactMethod;
 
-  if (
-    (preferredContact === "text" || preferredContact === "phone") &&
-    !phone
-  ) {
-    return {
-      kind: "invalid",
-      message: "A phone number is required for that contact method.",
-    };
+  if (!phone) {
+    return { kind: "invalid", message: "A phone number is required." };
   }
-  if (phone && !isValidPhone(phone)) {
+  if (!isValidPhone(phone)) {
     return { kind: "invalid", message: "Enter a valid phone number." };
   }
 
@@ -261,24 +252,23 @@ export function validateInquiry(body: unknown): ValidationResult {
     return { kind: "invalid", message: "Business type is required." };
   }
 
-  if (!isKnownOption(websiteNeedRaw, WEBSITE_NEED_OPTIONS)) {
-    return { kind: "invalid", message: "Choose a valid website need." };
+  if (hasExistingWebsiteRaw !== "yes" && hasExistingWebsiteRaw !== "no") {
+    return {
+      kind: "invalid",
+      message: "Choose whether you already have a website.",
+    };
   }
-  const websiteNeed = websiteNeedRaw as WebsiteNeed;
+  const websiteNeed: WebsiteNeed = hasExistingWebsiteRaw === "yes" ? "redesign" : "new";
 
-  // Required for a redesign (a brand-new-site customer has nothing to
-  // point us to, so the field stays untouched for them) — matches the
-  // frontend's validateStep2 exactly.
-  if (websiteNeed === "redesign") {
-    if (!currentWebsiteUrl) {
-      return {
-        kind: "invalid",
-        message: "Enter your current website URL.",
-      };
+  let currentWebsiteUrl = "";
+  if (hasExistingWebsiteRaw === "yes") {
+    if (!existingWebsiteUrl) {
+      return { kind: "invalid", message: "Enter your current website URL." };
     }
-    if (!isValidUrl(currentWebsiteUrl)) {
+    if (!isValidUrl(existingWebsiteUrl)) {
       return { kind: "invalid", message: "Enter a valid website URL." };
     }
+    currentWebsiteUrl = existingWebsiteUrl;
   }
 
   if (!isKnownOption(packageInterestRaw, PACKAGE_OPTIONS)) {
@@ -290,6 +280,19 @@ export function validateInquiry(body: unknown): ValidationResult {
     return { kind: "invalid", message: "Choose a valid payment preference." };
   }
   const paymentPreference = paymentPreferenceRaw as PaymentPreference;
+
+  if (!submissionToken) {
+    return { kind: "invalid", message: "Missing submission token." };
+  }
+
+  // preferredContact is no longer asked by the short form — it now
+  // always collects both phone and email, so there's nothing useful to
+  // choose between upfront. Defaults to "either" unless an older/future
+  // caller explicitly sends a valid value.
+  let preferredContact: ContactMethod = "either";
+  if (preferredContactRaw && isKnownOption(preferredContactRaw, CONTACT_METHOD_OPTIONS)) {
+    preferredContact = preferredContactRaw as ContactMethod;
+  }
 
   let brandingStatus: BrandingStatus | "" = "";
   if (brandingStatusRaw) {
@@ -315,23 +318,6 @@ export function validateInquiry(body: unknown): ValidationResult {
     careInterest = careInterestRaw as CareInterest;
   }
 
-  // Mirrors the Review step's one requirement (validateStep5): a
-  // request that reached the API without the consent box checked
-  // didn't come through the real form flow.
-  if (!agreedToTerms) {
-    return {
-      kind: "invalid",
-      message: "Please confirm before submitting.",
-    };
-  }
-
-  if (!submissionToken) {
-    return {
-      kind: "invalid",
-      message: "Missing submission token.",
-    };
-  }
-
   return {
     kind: "valid",
     data: {
@@ -354,7 +340,7 @@ export function validateInquiry(body: unknown): ValidationResult {
       designNotes,
       launchTimeframe,
       careInterest,
-      additionalNotes,
+      additionalNotes: message || legacyAdditionalNotes,
       packageInterest,
       paymentPreference,
       submissionToken,

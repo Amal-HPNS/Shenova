@@ -10,7 +10,7 @@ const stats = [
     copy: "Professional design starting at $199 — without the traditional agency price tag.",
   },
   {
-    stat: "$30/mo",
+    stat: "$15/mo",
     label: "Easy after launch",
     copy: "Optional Website Care covers unlimited normal updates — text, images, pricing — not redesigns or new builds.",
   },

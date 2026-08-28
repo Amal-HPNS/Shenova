@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import type { RestaurantDemoContent } from "@/content/demos/restaurant-demo-types";
 
 interface ReservationDemoProps {
@@ -16,7 +16,6 @@ interface ReservationDemoProps {
  * date; harmless for a demo that never books anything) and fill it in
  * once the client actually knows what day it is. */
 function todayIso(): string {
-  if (typeof window === "undefined") return "";
   const d = new Date();
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, "0");
@@ -25,7 +24,19 @@ function todayIso(): string {
 }
 
 export function ReservationDemo({ reservations, phone, phoneHref }: ReservationDemoProps) {
-  const [minDate] = useState(todayIso);
+  // Deliberately NOT a useState lazy initializer: that runs during the
+  // hydration render too, and computing a real date there (client) vs
+  // "" (server, since todayIso can't know "today" during SSR) is
+  // exactly what produces a server/client hydration mismatch. Starting
+  // at "" keeps the client's first render identical to the server's,
+  // then this effect fills in the real value right after — the same
+  // deferred-to-effect pattern used in the /start form's draft
+  // restore, and for the same reason.
+  const [minDate, setMinDate] = useState("");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional post-hydration "today" fill-in, see comment above
+    setMinDate(todayIso());
+  }, []);
   const [partySize, setPartySize] = useState(String(reservations.partySizes[1] ?? 2));
   const [date, setDate] = useState("");
   const [time, setTime] = useState(reservations.timeSlots[0] ?? "");

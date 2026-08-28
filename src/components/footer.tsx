@@ -3,11 +3,11 @@ import { Logo } from "./logo";
 import { Button } from "./ui/button";
 
 const exploreLinks = [
-  { label: "What We Build", href: "#what-we-build" },
+  { label: "Our Work", href: "#demos" },
   { label: "Why SHENOVA", href: "#why-shenova" },
   { label: "How It Works", href: "#how-it-works" },
-  { label: "Examples", href: "#examples" },
   { label: "Pricing", href: "#pricing" },
+  { label: "Website Care", href: "#care" },
   { label: "FAQ", href: "#faq" },
 ];
 

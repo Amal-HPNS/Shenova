@@ -1,5 +1,4 @@
 import { Button } from "./ui/button";
-import { BrowserMockup } from "./browser-mockup";
 
 const trustItems = [
   "Ready in as little as 24h",
@@ -8,11 +7,16 @@ const trustItems = [
   "Starting at $199",
 ];
 
+// No mockup/preview visual here on purpose — see the report on why the
+// old abstract "yourbusiness.com" browser-frame graphic was removed.
+// It communicated nothing real. The section directly below this one
+// (DemoShowcase) is the actual proof: real screenshots of real,
+// working SHENOVA sites, so the hero doesn't need to fake one.
 export function Hero() {
   return (
     <section
       id="hero"
-      className="relative overflow-hidden pt-32 pb-16 sm:pt-40 sm:pb-24"
+      className="relative overflow-hidden pt-32 pb-20 sm:pt-40 sm:pb-28"
     >
       {/* Ambient glow — blue primary, orange kept minimal per brand hierarchy */}
       <div
@@ -65,39 +69,6 @@ export function Hero() {
               </div>
             ))}
           </div>
-        </div>
-
-        {/* Premium mockup — abstracted stand-in until real project shots exist */}
-        <div className="mx-auto mt-16 max-w-4xl sm:mt-20">
-          <BrowserMockup>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="h-2.5 w-20 rounded-full bg-ink-muted/25" />
-                <div className="flex items-center gap-2">
-                  <div className="h-2.5 w-10 rounded-full bg-ink-muted/15" />
-                  <div className="h-2.5 w-10 rounded-full bg-ink-muted/15" />
-                  <div className="h-6 w-16 rounded-full bg-primary/80" />
-                </div>
-              </div>
-              <div className="rounded-xl bg-gradient-to-br from-primary/25 via-primary/10 to-transparent p-6 sm:p-8">
-                <div className="h-3 w-2/3 rounded-full bg-ink-muted/30 sm:w-1/2" />
-                <div className="mt-3 h-3 w-1/2 rounded-full bg-ink-muted/20 sm:w-1/3" />
-                <div className="mt-5 h-8 w-28 rounded-full bg-accent" />
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                {[0, 1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className="rounded-lg border border-border bg-background/40 p-3"
-                  >
-                    <div className="h-2 w-8 rounded-full bg-primary/50" />
-                    <div className="mt-2 h-2 w-full rounded-full bg-ink-muted/15" />
-                    <div className="mt-1.5 h-2 w-2/3 rounded-full bg-ink-muted/15" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </BrowserMockup>
         </div>
       </div>
     </section>
