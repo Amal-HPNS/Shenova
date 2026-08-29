@@ -1,4 +1,6 @@
 import { Button } from "./ui/button";
+import { WhatsAppIcon } from "./contact-icons";
+import { CONTACT_WHATSAPP_HREF } from "@/lib/contact";
 
 /**
  * Closing moment for the homepage. Reuses the same panel grammar as
@@ -6,6 +8,12 @@ import { Button } from "./ui/button";
  * glow) rather than inventing a new visual language — this section's job
  * is to feel like the most confident version of what's already on the
  * page, not a different page.
+ *
+ * Secondary button is a direct-contact option (WhatsApp) rather than
+ * "See Pricing" — pricing is already one section up, and the more
+ * useful secondary action this low on a short page is an easy way to
+ * reach a real person instead of another anchor jump. Deliberately
+ * still just two buttons, not three, to keep one obvious hierarchy.
  */
 export function FinalCta() {
   return (
@@ -47,13 +55,15 @@ export function FinalCta() {
                 Start Your Project
                 <span aria-hidden="true">→</span>
               </Button>
-              <Button
-                href="#pricing"
-                variant="secondary"
-                className="w-full sm:w-auto"
+              <a
+                href={CONTACT_WHATSAPP_HREF}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-border bg-surface px-6 py-3.5 text-sm font-semibold text-ink transition-all duration-200 ease-out hover:border-border-strong hover:bg-surface-hover hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-0 sm:w-auto"
               >
-                See Pricing
-              </Button>
+                <WhatsAppIcon className="h-4 w-4" />
+                Message on WhatsApp
+              </a>
             </div>
           </div>
         </div>

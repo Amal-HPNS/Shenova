@@ -3,6 +3,13 @@
 import { useEffect, useState } from "react";
 import { Logo } from "./logo";
 import { Button } from "./ui/button";
+import { PhoneIcon, MessageIcon, WhatsAppIcon } from "./contact-icons";
+import {
+  CONTACT_PHONE_DISPLAY,
+  CONTACT_SMS_HREF,
+  CONTACT_TEL_HREF,
+  CONTACT_WHATSAPP_HREF,
+} from "@/lib/contact";
 
 const links = [
   { label: "Our Work", href: "#demos" },
@@ -47,7 +54,14 @@ export function Nav() {
           ))}
         </nav>
 
-        <div className="hidden md:block">
+        <div className="hidden items-center gap-3 md:flex">
+          <a
+            href={CONTACT_TEL_HREF}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border text-ink-muted transition-colors hover:border-border-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            aria-label={`Call SHENOVA at ${CONTACT_PHONE_DISPLAY}`}
+          >
+            <PhoneIcon className="h-4 w-4" />
+          </a>
           <Button href="/start" variant="primary" className="px-5 py-2.5">
             Start Your Project
           </Button>
@@ -80,6 +94,36 @@ export function Nav() {
                 {link.label}
               </a>
             ))}
+
+            <div className="mt-2 flex flex-col gap-1 border-t border-border pt-2">
+              <a
+                href={CONTACT_TEL_HREF}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+              >
+                <PhoneIcon className="h-4 w-4 text-primary" />
+                Call {CONTACT_PHONE_DISPLAY}
+              </a>
+              <a
+                href={CONTACT_SMS_HREF}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+              >
+                <MessageIcon className="h-4 w-4 text-primary" />
+                Text Us
+              </a>
+              <a
+                href={CONTACT_WHATSAPP_HREF}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+              >
+                <WhatsAppIcon className="h-4 w-4 text-primary" />
+                Message on WhatsApp
+              </a>
+            </div>
+
             <Button
               href="/start"
               variant="primary"
