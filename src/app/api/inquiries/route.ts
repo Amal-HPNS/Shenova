@@ -11,7 +11,7 @@ import { buildInquiryNotificationEmail } from "@/lib/email/inquiry-notification-
 import { buildInquiryConfirmationEmail } from "@/lib/email/inquiry-confirmation-email";
 import { generateReferenceId } from "@/lib/reference-id";
 import { labelFor, PACKAGE_OPTIONS, PAYMENT_PREFERENCE_OPTIONS } from "@/lib/start-form";
-import { buildPriceSnapshot, isPackageId, type PriceSnapshot } from "@/lib/pricing";
+import { buildPriceSnapshot, isPackageId } from "@/lib/pricing";
 import { getDb, isDatabaseConfigured } from "@/lib/db/client";
 import { inquiries } from "@/lib/db/schema";
 
@@ -77,8 +77,7 @@ function getResendConfig(): { apiKey: string; from: string } | null {
  * committed by the time this runs) is what actually matters. */
 async function sendInternalNotification(
   data: InquiryData,
-  referenceId: string,
-  priceSnapshot: PriceSnapshot | null
+  referenceId: string
 ): Promise<Date | null> {
   const config = getResendConfig();
   const to = process.env.NOTIFICATION_TO_EMAIL;
@@ -102,8 +101,7 @@ async function sendInternalNotification(
     const { subject, html, text } = buildInquiryNotificationEmail(
       data,
       new Date(),
-      referenceId,
-      priceSnapshot
+      referenceId
     );
     const { error } = await resend.emails.send({
       from: config.from,
@@ -336,7 +334,7 @@ export async function POST(request: Request) {
   // a double-click never sends two internal/customer emails either.
   // ---------------------------------------------------------------
   if (insertedNow) {
-    const internalSentAt = await sendInternalNotification(data, referenceId, priceSnapshot);
+    const internalSentAt = await sendInternalNotification(data, referenceId);
     const customerSentAt = await sendCustomerConfirmation(data, referenceId);
 
     if (internalSentAt || customerSentAt) {

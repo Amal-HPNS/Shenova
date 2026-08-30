@@ -15,7 +15,6 @@ import {
   isPayablePackage,
   PACKAGE_PRICES,
 } from "@/lib/stripe";
-import { buildPriceSnapshot, isPackageId } from "@/lib/pricing";
 
 // DORMANT — not called from the public /start flow. See src/lib/stripe.ts's
 // header comment. Preserved, working, for a future "approved project"
@@ -96,14 +95,10 @@ async function sendProjectSubmittedEmail(
   }
 
   const resend = new Resend(apiKey);
-  const priceSnapshot = isPackageId(data.packageInterest)
-    ? buildPriceSnapshot(data.packageInterest)
-    : null;
   const { subject, html, text } = buildInquiryNotificationEmail(
     data,
     new Date(),
-    referenceId,
-    priceSnapshot
+    referenceId
   );
 
   const { error } = await resend.emails.send({
